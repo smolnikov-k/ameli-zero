@@ -61,7 +61,7 @@ CFG_1B = {
 
 EOS_ID = 0
 SEQ_LEN = 4096
-CE_CHUNK_TOKENS = 512
+CE_CHUNK_TOKENS = 1024
 LOGIT_Z_LOSS_COEFF = 1e-4
 MTP_WEIGHT = 0.2
 
@@ -668,91 +668,56 @@ def train_main(args: argparse.Namespace) -> None:
     cos_t = emb_f.cos()[None, None, :, :]
     sin_t = emb_f.sin()[None, None, :, :]
 
+    Hq_c = CFG_1B["num_attention_heads"]
+    Hkv_c = CFG_1B["num_key_value_heads"]
+    eps_c = CFG_1B["rms_norm_eps"]
+
     def rms_norm(x: torch.Tensor, w: torch.Tensor) -> torch.Tensor:
         xf = x.float()
-        return (xf * torch.rsqrt(xf.pow(2).mean(dim=-1, keepdim=True) + CFG_1B["rms_norm_eps"]) * w.float()).to(x.dtype)
+        return (xf * torch.rsqrt(xf.pow(2).mean(dim=-1, keepdim=True) + eps_c) * w.float()).to(x.dtype)
 
-    def apply_rope(x: torch.Tensor) -> torch.Tensor:
+    def apply_rope(x: torch.Tensor, ct: torch.Tensor, st: torch.Tensor) -> torch.Tensor:
         xf = x.float()
-        h = xf.shape[-1] // 2
-        rot = torch.cat([-xf[..., h:], xf[..., :h]], dim=-1)
-        return (xf * cos_t + rot * sin_t).to(x.dtype)
+        hh = xf.shape[-1] // 2
+        rot = torch.cat([-xf[..., hh:], xf[..., :hh]], dim=-1)
+        return (xf * ct + rot * st).to(x.dtype)
 
-    def gqa_attn(h: torch.Tensor, w_in: torch.Tensor, w_q: torch.Tensor, w_k: torch.Tensor, w_v: torch.Tensor, w_o: torch.Tensor, w_qn: torch.Tensor, w_kn: torch.Tensor) -> torch.Tensor:
+    def _layer_body_eager(
+        h: torch.Tensor,
+        w_in: torch.Tensor,
+        w_q: torch.Tensor,
+        w_k: torch.Tensor,
+        w_v: torch.Tensor,
+        w_o: torch.Tensor,
+        w_qn: torch.Tensor,
+        w_kn: torch.Tensor,
+        w_post: torch.Tensor,
+        wg: torch.Tensor,
+        wu: torch.Tensor,
+        wd: torch.Tensor,
+        ct: torch.Tensor,
+        st: torch.Tensor,
+    ) -> torch.Tensor:
         B, T, _ = h.shape
-        Hq, Hkv = CFG_1B["num_attention_heads"], CFG_1B["num_key_value_heads"]
         r = rms_norm(h, w_in)
-        q = F.linear(r, w_q).view(B, T, Hq, D).transpose(1, 2)
-        k = F.linear(r, w_k).view(B, T, Hkv, D).transpose(1, 2)
-        v = F.linear(r, w_v).view(B, T, Hkv, D).transpose(1, 2)
-        q = apply_rope(rms_norm(q, w_qn))
-        k = apply_rope(rms_norm(k, w_kn))
-        try:
-            ao = F.scaled_dot_product_attention(q, k, v, is_causal=True, enable_gqa=True)
-        except TypeError:
-            rep = Hq // Hkv
-            ao = F.scaled_dot_product_attention(q, k.repeat_interleave(rep, dim=1), v.repeat_interleave(rep, dim=1), is_causal=True)
-        ao = ao.transpose(1, 2).contiguous().view(B, T, Hq * D)
-        return h + F.linear(ao, w_o)
+        q = F.linear(r, w_q).view(B, T, Hq_c, D).transpose(1, 2)
+        k = F.linear(r, w_k).view(B, T, Hkv_c, D).transpose(1, 2)
+        v = F.linear(r, w_v).view(B, T, Hkv_c, D).transpose(1, 2)
+        q = apply_rope(rms_norm(q, w_qn), ct, st)
+        k = apply_rope(rms_norm(k, w_kn), ct, st)
+        ao = F.scaled_dot_product_attention(q, k, v, is_causal=True, enable_gqa=True)
+        ao = ao.transpose(1, 2).contiguous().view(B, T, Hq_c * D)
+        h = h + F.linear(ao, w_o)
+        r2 = rms_norm(h, w_post)
+        return h + F.linear(F.silu(F.linear(r2, wg)) * F.linear(r2, wu), wd)
 
-    def dense_mlp(h: torch.Tensor, w_post: torch.Tensor, wg: torch.Tensor, wu: torch.Tensor, wd: torch.Tensor) -> torch.Tensor:
-        r = rms_norm(h, w_post)
-        return h + F.linear(F.silu(F.linear(r, wg)) * F.linear(r, wu), wd)
+    def _ce_chunk_eager(hc: torch.Tensor, tc: torch.Tensor, emb: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
+        logits = F.linear(hc, emb).float()
+        lse = torch.logsumexp(logits, dim=-1)
+        tgt = logits.gather(-1, tc[:, None]).squeeze(-1)
+        return (lse - tgt).sum(), lse.pow(2).sum()
 
-    def layer_fwd(h: torch.Tensor, li: int) -> torch.Tensor:
-        p = f"layers.{li}"
-        h = gqa_attn(
-            h, gpu_p[f"{p}.input_ln"], gpu_p[f"{p}.q_proj"], gpu_p[f"{p}.k_proj"],
-            gpu_p[f"{p}.v_proj"], gpu_p[f"{p}.o_proj"], gpu_p[f"{p}.q_norm"], gpu_p[f"{p}.k_norm"],
-        )
-        return dense_mlp(h, gpu_p[f"{p}.post_ln"], gpu_p[f"{p}.gate_proj"], gpu_p[f"{p}.up_proj"], gpu_p[f"{p}.down_proj"])
-
-    def chunked_ce_z(hidden: torch.Tensor, targets: torch.Tensor, valid_len: int) -> tuple[torch.Tensor, torch.Tensor]:
-        B, T, H = hidden.shape
-        hs = hidden[:, :valid_len, :].reshape(-1, H)
-        ts = targets[:, :valid_len].reshape(-1)
-        n_tok = hs.shape[0]
-        ce_sum = torch.zeros((), device=dev, dtype=torch.float32)
-        z_sum = torch.zeros((), device=dev, dtype=torch.float32)
-        emb = gpu_p["embed_tokens"]
-        for s in range(0, n_tok, CE_CHUNK_TOKENS):
-            hc = hs[s : s + CE_CHUNK_TOKENS]
-            tc = ts[s : s + CE_CHUNK_TOKENS]
-            logits = F.linear(hc, emb).float()
-            lse = torch.logsumexp(logits, dim=-1)
-            tgt = logits.gather(-1, tc[:, None]).squeeze(-1)
-            ce_sum = ce_sum + (lse - tgt).sum()
-            z_sum = z_sum + lse.pow(2).sum()
-        return ce_sum / float(n_tok), z_sum / float(n_tok)
-
-    L = CFG_1B["num_hidden_layers"]
-
-    def forward_loss(seqs: torch.Tensor, use_mtp: bool = True):
-        h = F.embedding(seqs, gpu_p["embed_tokens"])
-        for li in range(L):
-            h = checkpoint(layer_fwd, h, li, use_reentrant=False)
-        h_norm = rms_norm(h, gpu_p["final_norm"])
-        tgt1 = seqs[:, 1:]
-        ce1, z1 = chunked_ce_z(h_norm, tgt1, SEQ_LEN - 1)
-        if use_mtp:
-            emb_next = F.embedding(tgt1, gpu_p["embed_tokens"])
-            cat = torch.cat([rms_norm(h[:, :-1, :], gpu_p["mtp.h_norm"]), rms_norm(emb_next, gpu_p["mtp.e_norm"])], dim=-1)
-            cat_p = F.pad(cat, (0, 0, 0, 1))
-            hm = F.linear(cat_p, gpu_p["mtp.eh_proj"])
-            hm = gqa_attn(
-                hm, gpu_p["mtp.input_ln"], gpu_p["mtp.q_proj"], gpu_p["mtp.k_proj"],
-                gpu_p["mtp.v_proj"], gpu_p["mtp.o_proj"], gpu_p["mtp.q_norm"], gpu_p["mtp.k_norm"],
-            )
-            hm = dense_mlp(hm, gpu_p["mtp.post_ln"], gpu_p["mtp.gate_proj"], gpu_p["mtp.up_proj"], gpu_p["mtp.down_proj"])
-            hm = rms_norm(hm, gpu_p["mtp.out_norm"])
-            ce2, _ = chunked_ce_z(hm, seqs[:, 2:], SEQ_LEN - 2)
-        else:
-            ce2 = torch.zeros((), device=dev, dtype=torch.float32)
-        total = ce1 + MTP_WEIGHT * ce2 + LOGIT_Z_LOSS_COEFF * z1
-        return total, ce1.detach(), ce2.detach()
-
-    @torch.no_grad()
-    def newton_schulz_5(g2d: torch.Tensor) -> torch.Tensor:
+    def _newton_schulz_5_eager(g2d: torch.Tensor) -> torch.Tensor:
         a, b, c = 3.4445, -4.7750, 2.0315
         xf = g2d.float()
         x = (xf / (xf.norm() + 1e-7)).to(torch.bfloat16)
@@ -765,6 +730,75 @@ def train_main(args: argparse.Namespace) -> None:
         if tr:
             x = x.T
         return x.float()
+
+    use_compile = not args.no_compile
+    if use_compile:
+        log("Compiling stateless _layer_body, _ce_chunk_fn, and newton_schulz_5 with torch.compile...")
+        _layer_body = torch.compile(_layer_body_eager)
+        _ce_chunk_fn = torch.compile(_ce_chunk_eager, dynamic=True)
+        newton_schulz_5 = torch.compile(_newton_schulz_5_eager, dynamic=True)
+    else:
+        _layer_body = _layer_body_eager
+        _ce_chunk_fn = _ce_chunk_eager
+        newton_schulz_5 = _newton_schulz_5_eager
+    log(f"Compile={use_compile}, unckpt_every={args.unckpt_every}, ce_chunk={CE_CHUNK_TOKENS}")
+
+    def _layer_weights(prefix: str) -> tuple[torch.Tensor, ...]:
+        return (
+            gpu_p[f"{prefix}.input_ln"],
+            gpu_p[f"{prefix}.q_proj"],
+            gpu_p[f"{prefix}.k_proj"],
+            gpu_p[f"{prefix}.v_proj"],
+            gpu_p[f"{prefix}.o_proj"],
+            gpu_p[f"{prefix}.q_norm"],
+            gpu_p[f"{prefix}.k_norm"],
+            gpu_p[f"{prefix}.post_ln"],
+            gpu_p[f"{prefix}.gate_proj"],
+            gpu_p[f"{prefix}.up_proj"],
+            gpu_p[f"{prefix}.down_proj"],
+        )
+
+    def chunked_ce_z(hidden: torch.Tensor, targets: torch.Tensor, valid_len: int) -> tuple[torch.Tensor, torch.Tensor]:
+        H = hidden.shape[-1]
+        hs = hidden[:, :valid_len, :].reshape(-1, H)
+        ts = targets[:, :valid_len].reshape(-1)
+        n_tok = hs.shape[0]
+        ce_sum = torch.zeros((), device=dev, dtype=torch.float32)
+        z_sum = torch.zeros((), device=dev, dtype=torch.float32)
+        emb = gpu_p["embed_tokens"]
+        for s in range(0, n_tok, CE_CHUNK_TOKENS):
+            c_part, z_part = _ce_chunk_fn(hs[s : s + CE_CHUNK_TOKENS], ts[s : s + CE_CHUNK_TOKENS], emb)
+            ce_sum = ce_sum + c_part
+            z_sum = z_sum + z_part
+        return ce_sum / float(n_tok), z_sum / float(n_tok)
+
+    L = CFG_1B["num_hidden_layers"]
+
+    def forward_loss(seqs: torch.Tensor, use_mtp: bool = True):
+        h = F.embedding(seqs, gpu_p["embed_tokens"])
+        grad_on = torch.is_grad_enabled()
+        for li in range(L):
+            wt = _layer_weights(f"layers.{li}")
+            use_ckpt = grad_on and not (args.unckpt_every > 0 and ((li + 1) % args.unckpt_every == 0))
+            if use_ckpt:
+                h = checkpoint(_layer_body, h, *wt, cos_t, sin_t, use_reentrant=False)
+            else:
+                h = _layer_body(h, *wt, cos_t, sin_t)
+        h_norm = rms_norm(h, gpu_p["final_norm"])
+        tgt1 = seqs[:, 1:]
+        ce1, z1 = chunked_ce_z(h_norm, tgt1, SEQ_LEN - 1)
+        if use_mtp:
+            emb_next = F.embedding(tgt1, gpu_p["embed_tokens"])
+            cat = torch.cat([rms_norm(h[:, :-1, :], gpu_p["mtp.h_norm"]), rms_norm(emb_next, gpu_p["mtp.e_norm"])], dim=-1)
+            cat_p = F.pad(cat, (0, 0, 0, 1))
+            hm = F.linear(cat_p, gpu_p["mtp.eh_proj"])
+            hm = _layer_body(hm, *_layer_weights("mtp"), cos_t, sin_t)
+            hm = rms_norm(hm, gpu_p["mtp.out_norm"])
+            ce2, _ = chunked_ce_z(hm, seqs[:, 2:], SEQ_LEN - 2)
+        else:
+            ce2 = torch.zeros((), device=dev, dtype=torch.float32)
+        total = ce1 + MTP_WEIGHT * ce2 + LOGIT_Z_LOSS_COEFF * z1
+        return total, ce1.detach(), ce2.detach()
 
     @torch.no_grad()
     def optimizer_step(lr_m: float, lr_a: float, step_i: int, inv_ga: float) -> float:
@@ -958,8 +992,10 @@ def main() -> None:
     ap.add_argument("--lr-muon", type=float, default=1e-3)
     ap.add_argument("--lr-adam", type=float, default=3e-4)
     ap.add_argument("--chunk-tokens", type=int, default=100_000_000)
+    ap.add_argument("--no-compile", action="store_true")
+    ap.add_argument("--unckpt-every", type=int, default=3)
     ap.add_argument("--eval-every", type=int, default=100)
-    ap.add_argument("--save-every", type=int, default=250)
+    ap.add_argument("--save-every", type=int, default=100)
     ap.add_argument("--max-hours", type=float, default=8.0)
     args = ap.parse_args()
     if args.cpu_self_test:
