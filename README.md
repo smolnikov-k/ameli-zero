@@ -47,6 +47,9 @@ Benchmark reference point: **Nova-1B** (`Rover1218/nova-1b`, `969M` dense, Engli
 - [docs/DATA_MIX_AND_TOKENIZER.md](docs/DATA_MIX_AND_TOKENIZER.md) - 12 verified ungated corpora, domain weights, anti-leak policy, and tokenizer design.
 - [docs/LAB_NOTEBOOK.md](docs/LAB_NOTEBOOK.md) - dated experimental log and Paper #3 receipt schema.
 - [src/stage0_tokenizer_and_1b_smoke.py](src/stage0_tokenizer_and_1b_smoke.py) - Stage 0 pure-JAX TPU `v5e-8` pipeline.
+- [src/train_ameli_zero_1b_dense_cuda.py](src/train_ameli_zero_1b_dense_cuda.py) - 100% GPU-resident PyTorch CUDA dense baseline (`994.2M` `Qwen3ForCausalLM` + `MTP-1`, `354` HF keys, zero CPU offload on 24 GiB GPUs).
+- [src/train_ameli_zero_3b_moe_cuda.py](src/train_ameli_zero_3b_moe_cuda.py) - PyTorch CUDA cross-accelerator twin for `Ameli-Zero-3B-A0.8B`.
+- [src/train_ameli_zero_3b_moe_tpu.py](src/train_ameli_zero_3b_moe_tpu.py) - pure-JAX TPU `v5e-8` trainer for `Ameli-Zero-3B-A0.8B`.
 - [kaggle/stage0/kernel-metadata.json](kaggle/stage0/kernel-metadata.json) - private Kaggle TPU kernel descriptor.
 
 ## License & Attribution
