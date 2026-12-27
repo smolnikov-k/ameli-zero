@@ -309,11 +309,35 @@ class StreamingTokenProducer:
         ("tt", "HuggingFaceFW/fineweb-2", "data/tat_Cyrl/train", 0.08, 0),
     ]
 
-    def __init__(self, tok: Any, cache_dir: Path, chunk_tokens: int, cursors: dict[str, Any] | None = None, seed: int = 20261227):
+    SOURCES_ANNEAL = [
+        ("ru_wiki", "wikimedia/wikipedia", "20231101.ru", 0.14, 0),
+        ("ru", "HuggingFaceFW/fineweb-2", "data/rus_Cyrl/train", 0.12, 0),
+        ("tt_wiki", "wikimedia/wikipedia", "20231101.tt", 0.06, 0),
+        ("tt", "HuggingFaceFW/fineweb-2", "data/tat_Cyrl/train", 0.04, 0),
+        ("en_cosmo", "HuggingFaceTB/smollm-corpus", "cosmopedia-v2", 0.16, 0),
+        ("en_edu", "HuggingFaceFW/fineweb-edu", "sample/10BT", 0.06, 6000),
+        ("code_algo", "OpenCoder-LLM/opc-annealing-corpus", "algorithmic_corpus", 0.12, 0),
+        ("code_snip", "OpenCoder-LLM/opc-annealing-corpus", "synthetic_code_snippet", 0.10, 0),
+        ("math", "HuggingFaceTB/finemath", "finemath-4plus", 0.20, 6000),
+    ]
+
+    def __init__(
+        self,
+        tok: Any,
+        cache_dir: Path,
+        chunk_tokens: int,
+        cursors: dict[str, Any] | None = None,
+        seed: int = 20261227,
+        phase: str = "pretrain",
+        seq_len: int = SEQ_LEN,
+    ):
         self.tok = tok
         self.cache_dir = cache_dir
         self.chunk_tokens = chunk_tokens
         self.seed = seed
+        self.phase = phase
+        self.seq_len = int(seq_len)
+        self.active_sources = self.SOURCES_ANNEAL if phase == "anneal" else self.SOURCES
         self.cursors: dict[str, dict[str, int]] = cursors or {}
         self.catalog: dict[str, list[dict[str, Any]]] = {}
         self.q: queue.Queue[tuple[Any, dict[str, dict[str, int]]]] = queue.Queue(maxsize=3)
@@ -464,10 +488,10 @@ class StreamingTokenProducer:
                     pass
 
         if not chunks:
-            return np.zeros((0, SEQ_LEN), dtype=np.uint16)
+            return np.zeros((0, self.seq_len), dtype=np.uint16)
         cat = np.concatenate(chunks, axis=0)
-        n_seqs = cat.size // SEQ_LEN
-        return cat[: n_seqs * SEQ_LEN].reshape(n_seqs, SEQ_LEN)
+        n_seqs = cat.size // self.seq_len
+        return cat[: n_seqs * self.seq_len].reshape(n_seqs, self.seq_len)
 
     def _run(self) -> None:
         import numpy as np
@@ -477,7 +501,7 @@ class StreamingTokenProducer:
             while not self.stop_evt.is_set():
                 t_c = time.time()
                 parts = []
-                for alias, repo, subdir, weight, skip0 in self.SOURCES:
+                for alias, repo, subdir, weight, skip0 in self.active_sources:
                     tgt = int(self.chunk_tokens * weight)
                     seqs = self._read_source_tokens(alias, repo, subdir, skip0, tgt)
                     parts.append(seqs)
@@ -877,6 +901,9 @@ def main() -> None:
     ap.add_argument("--work-dir", default="/kaggle/working")
     ap.add_argument("--cache-dir", default="/tmp/zero_stream")
     ap.add_argument("--low-mem-single-chip", action="store_true", default=None)
+    ap.add_argument("--phase", choices=["pretrain", "anneal"], default="pretrain")
+    ap.add_argument("--seq-len", type=int, default=SEQ_LEN)
+    ap.add_argument("--rope-theta", type=float, default=CFG_MOE["rope_theta"])
     ap.add_argument("--global-batch-seqs", type=int, default=64)
     ap.add_argument("--microbatch-global", type=int, default=8)
     ap.add_argument("--max-steps", type=int, default=20000)
@@ -941,11 +968,18 @@ def main() -> None:
         val_dir = matches[0].parent
     log(f"Using val_dir: {val_dir}")
 
+    seq_len = int(args.seq_len)
+    rope_theta = float(args.rope_theta)
+    run_cfg = dict(CFG_MOE)
+    run_cfg["max_position_embeddings"] = seq_len
+    run_cfg["rope_theta"] = rope_theta
+    log(f"Phase={args.phase}, seq_len={seq_len}, rope_theta={rope_theta:.1f}")
+
     val_arrays: dict[str, np.ndarray] = {}
     for dom in ("ru", "tt", "en", "code", "math"):
         vp = val_dir / f"val_{dom}.bin"
         raw = np.fromfile(vp, dtype=np.uint16)
-        val_arrays[dom] = raw[: (raw.size // SEQ_LEN) * SEQ_LEN].reshape(-1, SEQ_LEN)
+        val_arrays[dom] = raw[: (raw.size // seq_len) * seq_len].reshape(-1, seq_len)
     log("Loaded frozen 5-domain val suite: " + ", ".join(f"{k}={v.shape[0]}" for k, v in val_arrays.items()))
 
     attn_backend = probe_attn_backend()
@@ -1037,13 +1071,13 @@ def main() -> None:
         adam_v[k] = jax.device_put(np.asarray(v), choose_sharding(k, v.shape))
     del params_cpu, eb_cpu, muon_m_cpu, adam_m_cpu, adam_v_cpu
 
-    cos_t, sin_t = build_rope_cache(SEQ_LEN, CFG_MOE["head_dim"], CFG_MOE["rope_theta"])
+    cos_t, sin_t = build_rope_cache(seq_len, CFG_MOE["head_dim"], rope_theta)
     cos_t = jax.device_put(cos_t, sh_rep)
     sin_t = jax.device_put(sin_t, sh_rep)
 
     grad_accum = args.global_batch_seqs // args.microbatch_global
     assert args.global_batch_seqs % args.microbatch_global == 0
-    tokens_per_step = args.global_batch_seqs * SEQ_LEN
+    tokens_per_step = args.global_batch_seqs * seq_len
     target_load = 1.0 / float(CFG_MOE["num_experts"])
 
     key_paths = [path_str(kp) for kp, _ in flat_params]
@@ -1161,9 +1195,12 @@ def main() -> None:
         sz = save_safetensors(out_dir / "state.safetensors", tensors, metadata={"format": "ameli_zero_moe_int8_v1"})
         st_meta = {
             "project": "Ameli-Zero-3B-A0.8B",
+            "phase": args.phase,
+            "seq_len": seq_len,
+            "rope_theta": rope_theta,
             "step": step_i,
             "tokens_seen": tok_seen,
-            "config": CFG_MOE,
+            "config": run_cfg,
             "data_cursors": cur_snap,
             "state_bytes": sz,
         }
@@ -1185,7 +1222,7 @@ def main() -> None:
         log(f"EVAL step={step_i}: " + " | ".join(f"{d}={v['loss']:.4f}" for d, v in res.items()))
         return res
 
-    producer = StreamingTokenProducer(tok, Path(args.cache_dir), chunk_tokens=args.chunk_tokens, cursors=cursors)
+    producer = StreamingTokenProducer(tok, Path(args.cache_dir), chunk_tokens=args.chunk_tokens, cursors=cursors, phase=args.phase, seq_len=seq_len)
     producer.start()
 
     cur_seqs = None
@@ -1233,7 +1270,7 @@ def main() -> None:
 
             b_np = cur_seqs[cur_pos : cur_pos + args.global_batch_seqs].astype(np.int32)
             cur_pos += args.global_batch_seqs
-            b_dev = jax.device_put(b_np.reshape(grad_accum, args.microbatch_global, SEQ_LEN), b_sh)
+            b_dev = jax.device_put(b_np.reshape(grad_accum, args.microbatch_global, seq_len), b_sh)
             mult, gamma = lr_mult(step - 1)
             t_s = time.time()
             params, e_bias, muon_m, adam_m, adam_v, (ce1, ce2, rz, gn, ld) = train_step(

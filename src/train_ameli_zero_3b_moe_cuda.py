@@ -312,12 +312,35 @@ class StreamingTokenProducer:
         ("math", "HuggingFaceTB/finemath", "finemath-4plus", 0.12, 6000),
         ("tt", "HuggingFaceFW/fineweb-2", "data/tat_Cyrl/train", 0.08, 0),
     ]
+    SOURCES_ANNEAL = [
+        ("ru_wiki", "wikimedia/wikipedia", "20231101.ru", 0.14, 0),
+        ("ru", "HuggingFaceFW/fineweb-2", "data/rus_Cyrl/train", 0.12, 0),
+        ("tt_wiki", "wikimedia/wikipedia", "20231101.tt", 0.06, 0),
+        ("tt", "HuggingFaceFW/fineweb-2", "data/tat_Cyrl/train", 0.04, 0),
+        ("en_cosmo", "HuggingFaceTB/smollm-corpus", "cosmopedia-v2", 0.16, 0),
+        ("en_edu", "HuggingFaceFW/fineweb-edu", "sample/10BT", 0.06, 6000),
+        ("code_algo", "OpenCoder-LLM/opc-annealing-corpus", "algorithmic_corpus", 0.12, 0),
+        ("code_snip", "OpenCoder-LLM/opc-annealing-corpus", "synthetic_code_snippet", 0.10, 0),
+        ("math", "HuggingFaceTB/finemath", "finemath-4plus", 0.20, 6000),
+    ]
 
-    def __init__(self, tok: Any, cache_dir: Path, chunk_tokens: int, cursors: dict[str, Any] | None = None, seed: int = 20261227):
+    def __init__(
+        self,
+        tok: Any,
+        cache_dir: Path,
+        chunk_tokens: int,
+        cursors: dict[str, Any] | None = None,
+        seed: int = 20261227,
+        phase: str = "pretrain",
+        seq_len: int = SEQ_LEN,
+    ):
         self.tok = tok
         self.cache_dir = cache_dir
         self.chunk_tokens = chunk_tokens
         self.seed = seed
+        self.phase = phase
+        self.seq_len = int(seq_len)
+        self.active_sources = self.SOURCES_ANNEAL if phase == "anneal" else self.SOURCES
         self.cursors: dict[str, dict[str, int]] = cursors or {}
         self.catalog: dict[str, list[dict[str, Any]]] = {}
         self.q: queue.Queue[tuple[np.ndarray, dict[str, dict[str, int]]]] = queue.Queue(maxsize=3)
@@ -447,17 +470,17 @@ class StreamingTokenProducer:
                     dest.unlink(missing_ok=True)
 
         if not chunks:
-            return np.zeros((0, SEQ_LEN), dtype=np.uint16)
+            return np.zeros((0, self.seq_len), dtype=np.uint16)
         cat = np.concatenate(chunks, axis=0)
-        n_seqs = cat.size // SEQ_LEN
-        return cat[: n_seqs * SEQ_LEN].reshape(n_seqs, SEQ_LEN)
+        n_seqs = cat.size // self.seq_len
+        return cat[: n_seqs * self.seq_len].reshape(n_seqs, self.seq_len)
 
     def _run(self) -> None:
         chunk_id = 0
         try:
             while not self.stop_evt.is_set():
                 t_c = time.time()
-                parts = [self._read_source_tokens(a, r, s, sk, int(self.chunk_tokens * w)) for a, r, s, w, sk in self.SOURCES]
+                parts = [self._read_source_tokens(a, r, s, sk, int(self.chunk_tokens * w)) for a, r, s, w, sk in self.active_sources]
                 all_seqs = np.concatenate(parts, axis=0)
                 all_seqs = all_seqs[np.random.default_rng(self.seed + chunk_id).permutation(all_seqs.shape[0])]
                 snap = json.loads(json.dumps(self.cursors))
@@ -666,10 +689,17 @@ def train_main(args: argparse.Namespace) -> None:
     tok = Tokenizer.from_file(str(Path(args.tok_dir) / "tokenizer.json"))
     assert tok.get_vocab_size() == CFG_MOE["vocab_size"]
 
+    seq_len = int(args.seq_len)
+    rope_theta = float(args.rope_theta)
+    run_cfg = dict(CFG_MOE)
+    run_cfg["max_position_embeddings"] = seq_len
+    run_cfg["rope_theta"] = rope_theta
+    log(f"Phase={args.phase}, seq_len={seq_len}, rope_theta={rope_theta:.1f}")
+
     val_arrays: dict[str, np.ndarray] = {}
     for dom in ("ru", "tt", "en", "code", "math"):
         raw = np.fromfile(Path(args.val_dir) / f"val_{dom}.bin", dtype=np.uint16)
-        val_arrays[dom] = raw[: (raw.size // SEQ_LEN) * SEQ_LEN].reshape(-1, SEQ_LEN)
+        val_arrays[dom] = raw[: (raw.size // seq_len) * seq_len].reshape(-1, seq_len)
 
     specs = canonical_param_specs(CFG_MOE)
     backbone_n = sum(int(np.prod(sh)) for k, sh, _ in specs if not k.startswith("mtp."))
@@ -726,7 +756,6 @@ def train_main(args: argparse.Namespace) -> None:
         for k, v in master.items()
     }
     e_bias = torch.from_numpy(e_bias_cpu).to(device=dev, dtype=torch.float32)
-    e_bias = torch.from_numpy(e_bias_cpu).to(device=dev, dtype=torch.float32)
     muon_m_i8: dict[str, tuple[torch.Tensor, torch.Tensor]] = {}
     if not cpu_offload:
         master = {k: v.to(dev) for k, v in master.items()}
@@ -749,8 +778,8 @@ def train_main(args: argparse.Namespace) -> None:
     K_c = CFG_MOE["num_experts_per_tok"]
     eps_c = CFG_MOE["rms_norm_eps"]
     D = CFG_MOE["head_dim"]
-    inv_freq = 1.0 / (CFG_MOE["rope_theta"] ** (torch.arange(0, D, 2, device=dev, dtype=torch.float32) / float(D)))
-    freqs = torch.outer(torch.arange(SEQ_LEN, device=dev, dtype=torch.float32), inv_freq)
+    inv_freq = 1.0 / (rope_theta ** (torch.arange(0, D, 2, device=dev, dtype=torch.float32) / float(D)))
+    freqs = torch.outer(torch.arange(seq_len, device=dev, dtype=torch.float32), inv_freq)
     emb_f = torch.cat([freqs, freqs], dim=-1)
     cos_t = emb_f.cos()[None, None, :, :]
     sin_t = emb_f.sin()[None, None, :, :]
@@ -908,7 +937,7 @@ def train_main(args: argparse.Namespace) -> None:
         load_mat = torch.stack(loads, dim=0)
         h_norm = rms_norm(h, gpu_p["final_norm"])
         tgt1 = seqs[:, 1:]
-        ce1, z1 = chunked_ce_z(h_norm, tgt1, SEQ_LEN - 1)
+        ce1, z1 = chunked_ce_z(h_norm, tgt1, seq_len - 1)
         if use_mtp:
             emb_next = F.embedding(tgt1, gpu_p["embed_tokens"])
             cat = torch.cat([rms_norm(h[:, :-1, :], gpu_p["mtp.h_norm"]), rms_norm(emb_next, gpu_p["mtp.e_norm"])], dim=-1)
@@ -922,7 +951,7 @@ def train_main(args: argparse.Namespace) -> None:
             )
             hm = _dense_layer_body(hm, *mtp_args, cos_t, sin_t)
             hm = rms_norm(hm, gpu_p["mtp.out_norm"])
-            ce2, _ = chunked_ce_z(hm, seqs[:, 2:], SEQ_LEN - 2)
+            ce2, _ = chunked_ce_z(hm, seqs[:, 2:], seq_len - 2)
         else:
             ce2 = torch.zeros((), device=dev, dtype=torch.float32)
         total = ce1 + MTP_WEIGHT * ce2 + LOGIT_Z_LOSS_COEFF * z1 + ROUTER_Z_LOSS_COEFF * rz_mean
@@ -1036,9 +1065,12 @@ def train_main(args: argparse.Namespace) -> None:
         (out_dir / "trainer_state.json").write_text(json.dumps({
             "project": "Ameli-Zero-3B-A0.8B",
             "backend": "pytorch_cuda",
+            "phase": args.phase,
+            "seq_len": seq_len,
+            "rope_theta": rope_theta,
             "step": step_i,
             "tokens_seen": tok_seen,
-            "config": CFG_MOE,
+            "config": run_cfg,
             "data_cursors": cur_snap,
             "state_bytes": sz,
         }, indent=2), encoding="utf-8")
@@ -1051,7 +1083,7 @@ def train_main(args: argparse.Namespace) -> None:
                 import export_qwen3_moe_hf as exp_mod
 
                 hf_dir = Path(args.work_dir) / "hf_ckpt"
-                er = exp_mod.export_checkpoint(out_dir / "state.safetensors", CFG_MOE, hf_dir, tok_dir=Path(args.tok_dir), export_mtp=True)
+                er = exp_mod.export_checkpoint(out_dir / "state.safetensors", run_cfg, hf_dir, tok_dir=Path(args.tok_dir), export_mtp=True)
                 hf_msg = f" hf={er['model_bytes'] / 1e9:.2f}GB ({er['keys']} keys)"
             except Exception as exc:
                 log(f"WARN hf_ckpt export failed: {exc}")
@@ -1084,10 +1116,10 @@ def train_main(args: argparse.Namespace) -> None:
 
     grad_accum = args.global_batch_seqs // args.microbatch
     assert args.global_batch_seqs % args.microbatch == 0
-    tokens_per_step = args.global_batch_seqs * SEQ_LEN
+    tokens_per_step = args.global_batch_seqs * seq_len
     inv_ga = 1.0 / float(grad_accum)
 
-    producer = StreamingTokenProducer(tok, Path(args.cache_dir), chunk_tokens=args.chunk_tokens, cursors=cursors)
+    producer = StreamingTokenProducer(tok, Path(args.cache_dir), chunk_tokens=args.chunk_tokens, cursors=cursors, phase=args.phase, seq_len=seq_len)
     producer.start()
 
     cur_seqs = None
@@ -1188,6 +1220,9 @@ def main() -> None:
     ap.add_argument("--no-compile", action="store_true")
     ap.add_argument("--no-export-hf", action="store_true")
     ap.add_argument("--unckpt-every", type=int, default=0)
+    ap.add_argument("--phase", choices=["pretrain", "anneal"], default="pretrain")
+    ap.add_argument("--seq-len", type=int, default=SEQ_LEN)
+    ap.add_argument("--rope-theta", type=float, default=CFG_MOE["rope_theta"])
     ap.add_argument("--global-batch-seqs", type=int, default=64)
     ap.add_argument("--microbatch", type=int, default=1)
     ap.add_argument("--eval-seqs", type=int, default=16)
