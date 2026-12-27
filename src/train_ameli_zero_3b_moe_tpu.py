@@ -227,7 +227,7 @@ def hf_list_parquets(repo: str, subdir: str) -> list[dict[str, Any]]:
             req = urllib.request.Request(url, headers=UA)
             with urllib.request.urlopen(req, timeout=30) as resp:
                 items = json.loads(resp.read().decode("utf-8"))
-            pqs = sorted([x for x in items if x.get("path", "").endswith(".parquet")], key=lambda x: x["path"])
+            pqs = sorted([x for x in items if x.get("path", "").endswith((".parquet", ".jsonl"))], key=lambda x: x["path"])
             assert pqs
             return pqs
         except Exception as exc:
@@ -322,8 +322,61 @@ class StreamingTokenProducer:
         while total < target_tokens and not self.stop_evt.is_set():
             s_idx = cur["shard_idx"] % len(files)
             item = files[s_idx]
-            dest = self.cache_dir / f"{alias}__{s_idx}.parquet"
+            ext = ".jsonl" if item["path"].endswith(".jsonl") else ".parquet"
+            dest = self.cache_dir / f"{alias}__{s_idx}{ext}"
             download_shard(repo, item["path"], dest, item.get("size"))
+            if ext == ".jsonl":
+                texts_all = []
+                with dest.open("r", encoding="utf-8", errors="ignore") as fh:
+                    for ln in fh:
+                        if not ln.strip():
+                            continue
+                        try:
+                            o = json.loads(ln)
+                        except Exception:
+                            continue
+                        tv = o.get("text") or o.get("content")
+                        if tv and isinstance(tv, str) and len(tv) >= 20:
+                            texts_all.append(tv)
+                start_row = cur["row_off"]
+                if s_idx == 0 and cur["rg_idx"] == 0 and cur["epochs"] == 0 and start_row < skip0:
+                    start_row = skip0
+                batch = []
+                i = start_row
+                while i < len(texts_all) and total < target_tokens:
+                    batch.append(texts_all[i])
+                    i += 1
+                    if len(batch) >= 2048:
+                        encs = self.tok.encode_batch(batch)
+                        buf = []
+                        for e in encs:
+                            buf.extend(e.ids)
+                            buf.append(EOS_ID)
+                        arr = np.asarray(buf, dtype=np.uint16)
+                        chunks.append(arr)
+                        total += arr.size
+                        batch.clear()
+                if batch and total < target_tokens:
+                    encs = self.tok.encode_batch(batch)
+                    buf = []
+                    for e in encs:
+                        buf.extend(e.ids)
+                        buf.append(EOS_ID)
+                    arr = np.asarray(buf, dtype=np.uint16)
+                    chunks.append(arr)
+                    total += arr.size
+                if i < len(texts_all):
+                    cur["row_off"] = i
+                    continue
+                cur["shard_idx"] += 1
+                if cur["shard_idx"] >= len(files):
+                    cur["shard_idx"] = 0
+                    cur["epochs"] += 1
+                cur["rg_idx"] = 0
+                cur["row_off"] = 0
+                if dest.exists() and len(files) > 1:
+                    dest.unlink()
+                continue
             pf = pq.ParquetFile(dest)
             cols = pf.schema_arrow.names
             tcol = "text" if "text" in cols else ("content" if "content" in cols else cols[0])

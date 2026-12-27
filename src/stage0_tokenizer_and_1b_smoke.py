@@ -179,10 +179,12 @@ def http_get_json(url: str, timeout: int = 30, retries: int = 4) -> Any:
 def hf_list_parquets(repo: str, subdir: str) -> list[dict[str, Any]]:
     url = f"https://huggingface.co/api/datasets/{repo}/tree/main/{subdir}".rstrip("/")
     items = http_get_json(url)
-    parquets = [x for x in items if x.get("path", "").endswith(".parquet")]
-    parquets.sort(key=lambda x: x["path"])
-    assert parquets, f"No parquet files found at {repo}/{subdir}"
-    return parquets
+    shards = sorted(
+        [x for x in items if x.get("path", "").endswith((".parquet", ".jsonl"))],
+        key=lambda x: x["path"],
+    )
+    assert shards, f"No parquet/jsonl files found at {repo}/{subdir}"
+    return shards
 
 
 def download_file_atomic(url: str, dest: Path, expected_size: int | None = None, retries: int = 4) -> Path:
@@ -241,8 +243,9 @@ def fetch_all_shards(raw_dir: Path) -> dict[str, list[Path]]:
                 continue
             item = files[idx]
             rel_path = item["path"]
+            ext = ".jsonl" if rel_path.endswith(".jsonl") else ".parquet"
             url = f"https://huggingface.co/datasets/{repo}/resolve/main/{rel_path}"
-            dest = raw_dir / f"{name}__{idx}.parquet"
+            dest = raw_dir / f"{name}__{idx}{ext}"
             tasks.append((name, url, dest, item.get("size")))
 
     log(f"Downloading {len(tasks)} verified ungated HF parquet shards in parallel...")
@@ -265,6 +268,27 @@ def iter_parquet_texts(paths: list[Path], skip_first: int = 0, limit: int | None
     seen = 0
     yielded = 0
     for p in paths:
+        if p.suffix == ".jsonl":
+            with p.open("r", encoding="utf-8", errors="ignore") as fh:
+                for line in fh:
+                    if not line.strip():
+                        continue
+                    try:
+                        obj = json.loads(line)
+                    except Exception:
+                        continue
+                    item = obj.get("text") or obj.get("content")
+                    if not item or not isinstance(item, str):
+                        continue
+                    if seen < skip_first:
+                        seen += 1
+                        continue
+                    seen += 1
+                    yield item
+                    yielded += 1
+                    if limit is not None and yielded >= limit:
+                        return
+            continue
         pf = pq.ParquetFile(p)
         cols = pf.schema_arrow.names
         tcol = "text" if "text" in cols else ("content" if "content" in cols else cols[0])
