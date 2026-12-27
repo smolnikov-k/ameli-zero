@@ -70,11 +70,18 @@ CFG_MOE = {
 N_MOE_LAYERS = CFG_MOE["num_hidden_layers"] - len(CFG_MOE["mlp_only_layers"])  # 24
 EOS_ID = 0
 SEQ_LEN = 4096
-CE_CHUNK_TOKENS = 512
+CE_CHUNK_TOKENS = 1024
+EXPERT_CAPACITY_FACTOR = 1.25
 ROUTER_Z_LOSS_COEFF = 1e-3
 LOGIT_Z_LOSS_COEFF = 1e-4
 MTP_WEIGHT = 0.2
 E_BIAS_GAMMA = 1e-3
+NS_BATCH_SIZE = 64
+EXPERT_4D_KEYS = frozenset({
+    "moe_layers.e_gate_proj",
+    "moe_layers.e_up_proj",
+    "moe_layers.e_down_proj",
+})
 
 MUON_BETA = 0.95
 MUON_WD = 0.1
@@ -313,7 +320,7 @@ class StreamingTokenProducer:
         self.seed = seed
         self.cursors: dict[str, dict[str, int]] = cursors or {}
         self.catalog: dict[str, list[dict[str, Any]]] = {}
-        self.q: queue.Queue[tuple[np.ndarray, dict[str, dict[str, int]]]] = queue.Queue(maxsize=2)
+        self.q: queue.Queue[tuple[np.ndarray, dict[str, dict[str, int]]]] = queue.Queue(maxsize=3)
         self.stop_evt = threading.Event()
         self.err: Exception | None = None
         self.thread: threading.Thread | None = None
@@ -466,14 +473,90 @@ class StreamingTokenProducer:
             self.err = exc
 
 
+def _newton_schulz_5_batched_impl(g3d, torch_mod):
+    a, b, c = 3.4445, -4.7750, 2.0315
+    xf = g3d.float()
+    norms = xf.reshape(xf.shape[0], -1).norm(dim=1).view(-1, 1, 1) + 1e-7
+    x = (xf / norms).to(torch_mod.bfloat16)
+    tr = x.shape[1] > x.shape[2]
+    if tr:
+        x = x.transpose(1, 2)
+    for _ in range(5):
+        A = torch_mod.bmm(x, x.transpose(1, 2))
+        x = a * x + torch_mod.bmm(b * A + c * torch_mod.bmm(A, A), x)
+    if tr:
+        x = x.transpose(1, 2)
+    return x.float()
+
+
+def _moe_dispatch_bmm_impl(r, w_router, wg_l, wu_l, wd_l, eb_row, E: int, K: int, cap: int, torch_mod, F_mod):
+    N, H = r.shape
+    M = N * K
+    r_logits = F_mod.linear(r, w_router).float()
+    r_z = torch_mod.logsumexp(r_logits, dim=-1).pow(2).mean()
+    probs = torch_mod.softmax(r_logits, dim=-1)
+    biased = probs + eb_row.detach()[None, :]
+    _, top_idx = torch_mod.topk(biased, K, dim=-1)
+    gate_w = torch_mod.gather(probs, -1, top_idx)
+    gate_w = gate_w / (gate_w.sum(dim=-1, keepdim=True) + 1e-9)
+
+    flat_e = top_idx.reshape(-1)
+    flat_tok = torch_mod.arange(N, device=r.device).repeat_interleave(K)
+    flat_w = gate_w.reshape(-1).to(r.dtype)
+    order = torch_mod.argsort(flat_e)
+    sorted_e = flat_e[order]
+    sorted_tok = flat_tok[order]
+    sorted_w = flat_w[order]
+
+    ones = torch_mod.ones(M, device=r.device, dtype=torch_mod.int64)
+    counts = torch_mod.zeros(E, device=r.device, dtype=torch_mod.int64).scatter_add(0, sorted_e, ones)
+    actual_load = counts.float() / float(M)
+    starts = torch_mod.cumsum(counts, dim=0) - counts
+    pos_in_e = torch_mod.arange(M, device=r.device, dtype=torch_mod.int64) - starts[sorted_e]
+    keep = pos_in_e < cap
+    keep_dtype = keep.to(r.dtype)
+    safe_slot = torch_mod.where(keep, pos_in_e, torch_mod.zeros_like(pos_in_e))
+    flat_dst = sorted_e * cap + safe_slot
+
+    x_tok = r.index_select(0, sorted_tok) * keep_dtype.unsqueeze(-1)
+    x_in = torch_mod.zeros((E * cap, H), device=r.device, dtype=r.dtype).index_add(0, flat_dst, x_tok).view(E, cap, H)
+
+    g = torch_mod.bmm(x_in, wg_l.transpose(1, 2))
+    u = torch_mod.bmm(x_in, wu_l.transpose(1, 2))
+    y_e = torch_mod.bmm(F_mod.silu(g) * u, wd_l.transpose(1, 2))
+
+    y_flat = y_e.reshape(E * cap, H).index_select(0, flat_dst)
+    y_weighted = y_flat * (sorted_w * keep_dtype).unsqueeze(-1)
+    out = torch_mod.zeros_like(r).index_add(0, sorted_tok, y_weighted)
+    return out, r_z, actual_load.detach()
+
+
+def _torch_quantize_int8_block(t, torch_mod, block: int = 128):
+    orig = t.shape
+    b = t.float().reshape(-1, block)
+    mx = b.abs().max(dim=1).values
+    sc = (mx / 127.0).to(torch_mod.float16)
+    safe = torch_mod.where(sc.float() > 0, sc.float(), torch_mod.ones_like(mx))[:, None]
+    q = (b / safe).round().clamp(-127.0, 127.0).to(torch_mod.int8)
+    return q.reshape(orig), sc.reshape(orig[:-1] + (orig[-1] // block,))
+
+
+def _torch_dequantize_int8_block(q, sc, torch_mod, block: int = 128):
+    orig = q.shape
+    qb = q.reshape(-1, block).float()
+    sb = sc.reshape(-1, 1).float()
+    return (qb * sb).reshape(orig)
+
+
 # ---------------------------------------------------------------------------
-# Self-test mode (zero GPU needed; verifies key parity & int8 round-trip)
+# Self-test mode (zero GPU needed; verifies key parity, int8, bmm/NS5 parity)
 # ---------------------------------------------------------------------------
 def run_cpu_self_test() -> None:
     specs = canonical_param_specs(CFG_MOE)
     backbone_n = sum(int(np.prod(sh)) for k, sh, _ in specs if not k.startswith("mtp."))
     mtp_n = sum(int(np.prod(sh)) for k, sh, _ in specs if k.startswith("mtp."))
     assert backbone_n == 2_974_370_560, f"Unexpected backbone count: {backbone_n}"
+    assert mtp_n == 33_431_296, f"Unexpected MTP count: {mtp_n}"
     rng = np.random.default_rng(123)
     w = rng.standard_normal((2, 4, 256), dtype=np.float32) * 0.4
     q8, sc = quantize_int8_block(w, block=128)
@@ -485,7 +568,78 @@ def run_cpu_self_test() -> None:
         err = float(np.max(np.abs(w - rec)))
         assert err < 0.02
         assert float(np.max(np.abs(w - ld["p.x"]))) == 0.0
-    print(f"CUDA_SCRIPT_SELF_TEST_PASS backbone={backbone_n:,} mtp={mtp_n:,} n_keys={len(specs)} max_int8_err={err:.6f}")
+
+    torch_msg = "torch=skipped"
+    try:
+        import torch
+        import torch.nn.functional as F
+
+        gen = torch.Generator().manual_seed(42)
+        N, H, E, K, Fe = 16, 32, 8, 2, 16
+        r = torch.randn((N, H), generator=gen, dtype=torch.float32)
+        wr = torch.randn((E, H), generator=gen, dtype=torch.float32) * 0.2
+        wg = torch.randn((E, Fe, H), generator=gen, dtype=torch.float32) * 0.2
+        wu = torch.randn((E, Fe, H), generator=gen, dtype=torch.float32) * 0.2
+        wd = torch.randn((E, H, Fe), generator=gen, dtype=torch.float32) * 0.2
+        eb = torch.randn((E,), generator=gen, dtype=torch.float32) * 0.05
+
+        out_bmm, rz_bmm, ld_bmm = _moe_dispatch_bmm_impl(r, wr, wg, wu, wd, eb, E, K, N * K, torch, F)
+
+        # Reference serial per-expert loop.
+        rl = F.linear(r, wr).float()
+        rz_ref = torch.logsumexp(rl, dim=-1).pow(2).mean()
+        pr = torch.softmax(rl, dim=-1)
+        _, ti = torch.topk(pr + eb[None, :], K, dim=-1)
+        gw = torch.gather(pr, -1, ti)
+        gw = gw / (gw.sum(dim=-1, keepdim=True) + 1e-9)
+        out_ref = torch.zeros_like(r)
+        ld_ref = torch.zeros(E, dtype=torch.float32)
+        for t_i in range(N):
+            for k_i in range(K):
+                e_i = int(ti[t_i, k_i].item())
+                ld_ref[e_i] += 1.0 / float(N * K)
+                xe = r[t_i : t_i + 1]
+                ye = F.linear(F.silu(F.linear(xe, wg[e_i])) * F.linear(xe, wu[e_i]), wd[e_i])
+                out_ref[t_i] += ye[0] * gw[t_i, k_i]
+
+        moe_diff = float((out_bmm - out_ref).abs().max().item())
+        rz_diff = float((rz_bmm - rz_ref).abs().item())
+        ld_diff = float((ld_bmm - ld_ref).abs().max().item())
+        assert moe_diff < 1e-4, f"MoE bmm parity diff={moe_diff}"
+        assert rz_diff < 1e-5 and ld_diff < 1e-6
+
+        # Batched NS5 parity (wide and tall matrices).
+        ns_diffs = []
+        for sh in ((6, 64, 128), (6, 128, 64)):
+            g3 = torch.randn(sh, generator=gen, dtype=torch.float32)
+            ob = _newton_schulz_5_batched_impl(g3, torch)
+            os_l = []
+            for idx in range(sh[0]):
+                a, b, c = 3.4445, -4.7750, 2.0315
+                xf = g3[idx].float()
+                x = (xf / (xf.norm() + 1e-7)).to(torch.bfloat16)
+                tr = x.shape[0] > x.shape[1]
+                if tr:
+                    x = x.T
+                for _ in range(5):
+                    A = x @ x.T
+                    x = a * x + (b * A + c * (A @ A)) @ x
+                if tr:
+                    x = x.T
+                os_l.append(x.float())
+            ns_diffs.append(float((ob - torch.stack(os_l, dim=0)).abs().max().item()))
+        ns_diff = max(ns_diffs)
+        assert ns_diff < 1e-2, f"NS5 batch parity diff={ns_diff}"
+
+        # Torch int8 block round-trip parity.
+        tq, ts = _torch_quantize_int8_block(torch.from_numpy(w), torch, 128)
+        trec = _torch_dequantize_int8_block(tq, ts, torch, 128)
+        ti8_err = float((trec - torch.from_numpy(w)).abs().max().item())
+        assert ti8_err < 0.02
+        torch_msg = f"moe_diff={moe_diff:.2e} ns_diff={ns_diff:.2e} ti8_err={ti8_err:.5f}"
+    except ImportError:
+        pass
+    print(f"CUDA_SCRIPT_SELF_TEST_PASS backbone={backbone_n:,} mtp={mtp_n:,} n_keys={len(specs)} max_int8_err={err:.6f} {torch_msg}")
 
 
 # ---------------------------------------------------------------------------
@@ -498,10 +652,16 @@ def train_main(args: argparse.Namespace) -> None:
     from tokenizers import Tokenizer
 
     assert torch.cuda.is_available(), "CUDA required for train_ameli_zero_3b_moe_cuda.py"
+    torch.backends.cuda.matmul.allow_tf32 = True
+    torch.backends.cudnn.allow_tf32 = True
     dev = torch.device("cuda:0")
+    gpu_name = torch.cuda.get_device_name(0)
     vram_gb = torch.cuda.get_device_properties(0).total_memory / (1024**3)
-    cpu_offload = args.cpu_offload if args.cpu_offload is not None else (vram_gb < 48.0)
-    log(f"CUDA READY: {torch.cuda.get_device_name(0)} ({vram_gb:.1f} GiB), torch={torch.__version__}, cpu_offload={cpu_offload}")
+    cpu_offload = args.cpu_offload if args.cpu_offload is not None else (vram_gb < 35.0)
+    int8_muon_m = False
+    if not cpu_offload:
+        int8_muon_m = args.int8_muon_m if args.int8_muon_m is not None else (35.0 <= vram_gb < 52.0)
+    log(f"CUDA READY: {gpu_name} ({vram_gb:.1f} GiB), torch={torch.__version__}, cpu_offload={cpu_offload}, int8_muon_m={int8_muon_m}")
 
     tok = Tokenizer.from_file(str(Path(args.tok_dir) / "tokenizer.json"))
     assert tok.get_vocab_size() == CFG_MOE["vocab_size"]
@@ -566,105 +726,139 @@ def train_main(args: argparse.Namespace) -> None:
         for k, v in master.items()
     }
     e_bias = torch.from_numpy(e_bias_cpu).to(device=dev, dtype=torch.float32)
+    e_bias = torch.from_numpy(e_bias_cpu).to(device=dev, dtype=torch.float32)
+    muon_m_i8: dict[str, tuple[torch.Tensor, torch.Tensor]] = {}
     if not cpu_offload:
-        muon_m = {k: v.to(dev) for k, v in muon_m.items()}
+        master = {k: v.to(dev) for k, v in master.items()}
+        for k in list(muon_m.keys()):
+            v = muon_m[k]
+            if int8_muon_m and k in EXPERT_4D_KEYS:
+                q8, sc = _torch_quantize_int8_block(v.to(dev), torch, 128)
+                muon_m_i8[k] = (q8, sc)
+                del muon_m[k]
+            else:
+                muon_m[k] = v.to(dev)
         adam_m = {k: v.to(dev) for k, v in adam_m.items()}
         adam_v = {k: v.to(dev) for k, v in adam_v.items()}
+        log(f"Static GPU allocation (bf16 weights + fp32 master + optimizer states): {torch.cuda.memory_allocated(dev) / (1024**3):.2f} GiB")
 
-    # Precompute split-half RoPE caches [T, D].
+    # Precompute split-half RoPE caches [1, 1, T, D].
+    Hq_c = CFG_MOE["num_attention_heads"]
+    Hkv_c = CFG_MOE["num_key_value_heads"]
+    E_c = CFG_MOE["num_experts"]
+    K_c = CFG_MOE["num_experts_per_tok"]
+    eps_c = CFG_MOE["rms_norm_eps"]
     D = CFG_MOE["head_dim"]
     inv_freq = 1.0 / (CFG_MOE["rope_theta"] ** (torch.arange(0, D, 2, device=dev, dtype=torch.float32) / float(D)))
     freqs = torch.outer(torch.arange(SEQ_LEN, device=dev, dtype=torch.float32), inv_freq)
     emb_f = torch.cat([freqs, freqs], dim=-1)
-    cos_t = emb_f.cos()[None, None, :, :]  # [1, 1, T, D]
+    cos_t = emb_f.cos()[None, None, :, :]
     sin_t = emb_f.sin()[None, None, :, :]
 
     def rms_norm(x: torch.Tensor, w: torch.Tensor) -> torch.Tensor:
         xf = x.float()
-        return (xf * torch.rsqrt(xf.pow(2).mean(dim=-1, keepdim=True) + CFG_MOE["rms_norm_eps"]) * w.float()).to(x.dtype)
+        return (xf * torch.rsqrt(xf.pow(2).mean(dim=-1, keepdim=True) + eps_c) * w.float()).to(x.dtype)
 
-    def apply_rope(x: torch.Tensor) -> torch.Tensor:
-        # x: [B, H, T, D]
+    def apply_rope(x: torch.Tensor, ct: torch.Tensor, st: torch.Tensor) -> torch.Tensor:
         xf = x.float()
         h = xf.shape[-1] // 2
         rot = torch.cat([-xf[..., h:], xf[..., :h]], dim=-1)
-        return (xf * cos_t + rot * sin_t).to(x.dtype)
+        return (xf * ct + rot * st).to(x.dtype)
 
-    def gqa_attn(h: torch.Tensor, w_in: torch.Tensor, w_q: torch.Tensor, w_k: torch.Tensor, w_v: torch.Tensor, w_o: torch.Tensor, w_qn: torch.Tensor, w_kn: torch.Tensor) -> torch.Tensor:
+    def _gqa_attn_stateless(
+        h: torch.Tensor,
+        w_in: torch.Tensor,
+        w_q: torch.Tensor,
+        w_k: torch.Tensor,
+        w_v: torch.Tensor,
+        w_o: torch.Tensor,
+        w_qn: torch.Tensor,
+        w_kn: torch.Tensor,
+        ct: torch.Tensor,
+        st: torch.Tensor,
+    ) -> torch.Tensor:
         B, T, _ = h.shape
-        Hq, Hkv = CFG_MOE["num_attention_heads"], CFG_MOE["num_key_value_heads"]
         r = rms_norm(h, w_in)
-        q = F.linear(r, w_q).view(B, T, Hq, D).transpose(1, 2)
-        k = F.linear(r, w_k).view(B, T, Hkv, D).transpose(1, 2)
-        v = F.linear(r, w_v).view(B, T, Hkv, D).transpose(1, 2)
-        q = apply_rope(rms_norm(q, w_qn))
-        k = apply_rope(rms_norm(k, w_kn))
-        try:
-            ao = F.scaled_dot_product_attention(q, k, v, is_causal=True, enable_gqa=True)
-        except TypeError:
-            rep = Hq // Hkv
-            ao = F.scaled_dot_product_attention(q, k.repeat_interleave(rep, dim=1), v.repeat_interleave(rep, dim=1), is_causal=True)
-        ao = ao.transpose(1, 2).contiguous().view(B, T, Hq * D)
+        q = F.linear(r, w_q).view(B, T, Hq_c, D).transpose(1, 2)
+        k = F.linear(r, w_k).view(B, T, Hkv_c, D).transpose(1, 2)
+        v = F.linear(r, w_v).view(B, T, Hkv_c, D).transpose(1, 2)
+        q = apply_rope(rms_norm(q, w_qn), ct, st)
+        k = apply_rope(rms_norm(k, w_kn), ct, st)
+        ao = F.scaled_dot_product_attention(q, k, v, is_causal=True, enable_gqa=True)
+        ao = ao.transpose(1, 2).contiguous().view(B, T, Hq_c * D)
         return h + F.linear(ao, w_o)
 
-    def dense_mlp(h: torch.Tensor, w_post: torch.Tensor, wg: torch.Tensor, wu: torch.Tensor, wd: torch.Tensor) -> torch.Tensor:
+    def _dense_layer_body_eager(
+        h: torch.Tensor,
+        w_in: torch.Tensor,
+        w_q: torch.Tensor,
+        w_k: torch.Tensor,
+        w_v: torch.Tensor,
+        w_o: torch.Tensor,
+        w_qn: torch.Tensor,
+        w_kn: torch.Tensor,
+        w_post: torch.Tensor,
+        wg: torch.Tensor,
+        wu: torch.Tensor,
+        wd: torch.Tensor,
+        ct: torch.Tensor,
+        st: torch.Tensor,
+    ) -> torch.Tensor:
+        h = _gqa_attn_stateless(h, w_in, w_q, w_k, w_v, w_o, w_qn, w_kn, ct, st)
         r = rms_norm(h, w_post)
         return h + F.linear(F.silu(F.linear(r, wg)) * F.linear(r, wu), wd)
 
-    def moe_layer_fwd(h: torch.Tensor, li: int, eb_row: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
-        h = gqa_attn(
-            h,
-            gpu_p["moe_layers.input_ln"][li],
-            gpu_p["moe_layers.q_proj"][li],
-            gpu_p["moe_layers.k_proj"][li],
-            gpu_p["moe_layers.v_proj"][li],
-            gpu_p["moe_layers.o_proj"][li],
-            gpu_p["moe_layers.q_norm"][li],
-            gpu_p["moe_layers.k_norm"][li],
-        )
+    def _moe_layer_body_eager(
+        h: torch.Tensor,
+        w_in: torch.Tensor,
+        w_q: torch.Tensor,
+        w_k: torch.Tensor,
+        w_v: torch.Tensor,
+        w_o: torch.Tensor,
+        w_qn: torch.Tensor,
+        w_kn: torch.Tensor,
+        w_post: torch.Tensor,
+        w_router: torch.Tensor,
+        wg_l: torch.Tensor,
+        wu_l: torch.Tensor,
+        wd_l: torch.Tensor,
+        eb_row: torch.Tensor,
+        ct: torch.Tensor,
+        st: torch.Tensor,
+    ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
+        h = _gqa_attn_stateless(h, w_in, w_q, w_k, w_v, w_o, w_qn, w_kn, ct, st)
         B, T, H = h.shape
-        r = rms_norm(h, gpu_p["moe_layers.post_ln"][li]).view(-1, H)
-        N = r.shape[0]
-        E, K = CFG_MOE["num_experts"], CFG_MOE["num_experts_per_tok"]
+        r = rms_norm(h, w_post).view(-1, H)
+        raw_cap = math.ceil((B * T) * K_c * EXPERT_CAPACITY_FACTOR / E_c)
+        cap = ((raw_cap + 63) // 64) * 64
+        out, r_z, actual_load = _moe_dispatch_bmm_impl(r, w_router, wg_l, wu_l, wd_l, eb_row, E_c, K_c, cap, torch, F)
+        return h + out.view(B, T, H), r_z, actual_load
 
-        r_logits = F.linear(r, gpu_p["moe_layers.router_w"][li]).float()
-        r_z = torch.logsumexp(r_logits, dim=-1).pow(2).mean()
-        probs = torch.softmax(r_logits, dim=-1)
-        biased = probs + eb_row.detach()[None, :]
-        _, top_idx = torch.topk(biased, K, dim=-1)
-        gate_w = torch.gather(probs, -1, top_idx)
-        gate_w = gate_w / (gate_w.sum(dim=-1, keepdim=True) + 1e-9)
+    def _ce_chunk_eager(hc: torch.Tensor, tc: torch.Tensor, emb: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
+        logits = F.linear(hc, emb).float()
+        lse = torch.logsumexp(logits, dim=-1)
+        tgt = logits.gather(-1, tc[:, None]).squeeze(-1)
+        return (lse - tgt).sum(), lse.pow(2).sum()
 
-        # Dropless sorted dispatch over active experts (zero padding waste, zero dropped tokens).
-        flat_e = top_idx.reshape(-1)
-        flat_tok = torch.arange(N, device=dev).repeat_interleave(K)
-        flat_w = gate_w.reshape(-1).to(torch.bfloat16)
-        order = torch.argsort(flat_e)
-        sorted_e = flat_e[order]
-        sorted_tok = flat_tok[order]
-        sorted_w = flat_w[order]
-        counts = torch.bincount(sorted_e, minlength=E)
-        actual_load = counts.float() / float(N * K)
+    def _newton_schulz_5_batched_eager(g3d: torch.Tensor) -> torch.Tensor:
+        return _newton_schulz_5_batched_impl(g3d, torch)
 
-        out = torch.zeros_like(r)
-        wg_l = gpu_p["moe_layers.e_gate_proj"][li]
-        wu_l = gpu_p["moe_layers.e_up_proj"][li]
-        wd_l = gpu_p["moe_layers.e_down_proj"][li]
-        offsets = counts.tolist()
-        pos = 0
-        for e_id, cnt in enumerate(offsets):
-            if cnt == 0:
-                continue
-            tok_ids = sorted_tok[pos : pos + cnt]
-            wt = sorted_w[pos : pos + cnt, None]
-            xe = r.index_select(0, tok_ids)
-            ye = F.linear(F.silu(F.linear(xe, wg_l[e_id])) * F.linear(xe, wu_l[e_id]), wd_l[e_id])
-            out.index_add_(0, tok_ids, ye * wt)
-            pos += cnt
-        return h + out.view(B, T, H), r_z, actual_load.detach()
+    use_compile = not args.no_compile
+    if use_compile:
+        log("Compiling stateless _moe_layer_body, _dense_layer_body, _ce_chunk_fn, and batched NS5 with torch.compile...")
+        _moe_layer_body = torch.compile(_moe_layer_body_eager)
+        _dense_layer_body = torch.compile(_dense_layer_body_eager)
+        _ce_chunk_fn = torch.compile(_ce_chunk_eager, dynamic=True)
+        ns5_batched = torch.compile(_newton_schulz_5_batched_eager, dynamic=True)
+    else:
+        _moe_layer_body = _moe_layer_body_eager
+        _dense_layer_body = _dense_layer_body_eager
+        _ce_chunk_fn = _ce_chunk_eager
+        ns5_batched = _newton_schulz_5_batched_eager
+    log(f"Compile={use_compile}, unckpt_every={args.unckpt_every}, ce_chunk={CE_CHUNK_TOKENS}, export_hf={not args.no_export_hf}")
 
     def chunked_ce_z(hidden: torch.Tensor, targets: torch.Tensor, valid_len: int) -> tuple[torch.Tensor, torch.Tensor]:
-        B, T, H = hidden.shape
+        H = hidden.shape[-1]
         hs = hidden[:, :valid_len, :].reshape(-1, H)
         ts = targets[:, :valid_len].reshape(-1)
         n_tok = hs.shape[0]
@@ -672,29 +866,42 @@ def train_main(args: argparse.Namespace) -> None:
         z_sum = torch.zeros((), device=dev, dtype=torch.float32)
         emb = gpu_p["embed_tokens"]
         for s in range(0, n_tok, CE_CHUNK_TOKENS):
-            hc = hs[s : s + CE_CHUNK_TOKENS]
-            tc = ts[s : s + CE_CHUNK_TOKENS]
-            logits = F.linear(hc, emb).float()
-            lse = torch.logsumexp(logits, dim=-1)
-            tgt = logits.gather(-1, tc[:, None]).squeeze(-1)
-            ce_sum = ce_sum + (lse - tgt).sum()
-            z_sum = z_sum + lse.pow(2).sum()
+            c_part, z_part = _ce_chunk_fn(hs[s : s + CE_CHUNK_TOKENS], ts[s : s + CE_CHUNK_TOKENS], emb)
+            ce_sum = ce_sum + c_part
+            z_sum = z_sum + z_part
         return ce_sum / float(n_tok), z_sum / float(n_tok)
 
     def forward_loss(seqs: torch.Tensor, use_mtp: bool = True):
         h = F.embedding(seqs, gpu_p["embed_tokens"])
-        h = checkpoint(
-            lambda x: dense_mlp(
-                gqa_attn(x, gpu_p["layer0.input_ln"], gpu_p["layer0.q_proj"], gpu_p["layer0.k_proj"], gpu_p["layer0.v_proj"], gpu_p["layer0.o_proj"], gpu_p["layer0.q_norm"], gpu_p["layer0.k_norm"]),
-                gpu_p["layer0.post_ln"], gpu_p["layer0.gate_proj"], gpu_p["layer0.up_proj"], gpu_p["layer0.down_proj"],
-            ),
-            h, use_reentrant=False,
+        grad_on = torch.is_grad_enabled()
+        l0_args = (
+            gpu_p["layer0.input_ln"], gpu_p["layer0.q_proj"], gpu_p["layer0.k_proj"],
+            gpu_p["layer0.v_proj"], gpu_p["layer0.o_proj"], gpu_p["layer0.q_norm"],
+            gpu_p["layer0.k_norm"], gpu_p["layer0.post_ln"], gpu_p["layer0.gate_proj"],
+            gpu_p["layer0.up_proj"], gpu_p["layer0.down_proj"],
         )
+        if grad_on:
+            h = checkpoint(_dense_layer_body, h, *l0_args, cos_t, sin_t, use_reentrant=False)
+        else:
+            h = _dense_layer_body(h, *l0_args, cos_t, sin_t)
+
         rz_acc = torch.zeros((), device=dev, dtype=torch.float32)
         loads = []
         for li in range(N_MOE_LAYERS):
-            eb_row = e_bias[li]
-            h, rz, ld = checkpoint(moe_layer_fwd, h, li, eb_row, use_reentrant=False)
+            m_args = (
+                gpu_p["moe_layers.input_ln"][li], gpu_p["moe_layers.q_proj"][li],
+                gpu_p["moe_layers.k_proj"][li], gpu_p["moe_layers.v_proj"][li],
+                gpu_p["moe_layers.o_proj"][li], gpu_p["moe_layers.q_norm"][li],
+                gpu_p["moe_layers.k_norm"][li], gpu_p["moe_layers.post_ln"][li],
+                gpu_p["moe_layers.router_w"][li], gpu_p["moe_layers.e_gate_proj"][li],
+                gpu_p["moe_layers.e_up_proj"][li], gpu_p["moe_layers.e_down_proj"][li],
+                e_bias[li],
+            )
+            use_ckpt = grad_on and not (args.unckpt_every > 0 and ((li + 1) % args.unckpt_every == 0))
+            if use_ckpt:
+                h, rz, ld = checkpoint(_moe_layer_body, h, *m_args, cos_t, sin_t, use_reentrant=False)
+            else:
+                h, rz, ld = _moe_layer_body(h, *m_args, cos_t, sin_t)
             rz_acc = rz_acc + rz
             loads.append(ld)
         rz_mean = rz_acc / float(N_MOE_LAYERS)
@@ -705,11 +912,15 @@ def train_main(args: argparse.Namespace) -> None:
         if use_mtp:
             emb_next = F.embedding(tgt1, gpu_p["embed_tokens"])
             cat = torch.cat([rms_norm(h[:, :-1, :], gpu_p["mtp.h_norm"]), rms_norm(emb_next, gpu_p["mtp.e_norm"])], dim=-1)
-            # Pad 1 trailing token back to SEQ_LEN for clean RoPE indexing.
             cat_p = F.pad(cat, (0, 0, 0, 1))
             hm = F.linear(cat_p, gpu_p["mtp.eh_proj"])
-            hm = gqa_attn(hm, gpu_p["mtp.input_ln"], gpu_p["mtp.q_proj"], gpu_p["mtp.k_proj"], gpu_p["mtp.v_proj"], gpu_p["mtp.o_proj"], gpu_p["mtp.q_norm"], gpu_p["mtp.k_norm"])
-            hm = dense_mlp(hm, gpu_p["mtp.post_ln"], gpu_p["mtp.gate_proj"], gpu_p["mtp.up_proj"], gpu_p["mtp.down_proj"])
+            mtp_args = (
+                gpu_p["mtp.input_ln"], gpu_p["mtp.q_proj"], gpu_p["mtp.k_proj"],
+                gpu_p["mtp.v_proj"], gpu_p["mtp.o_proj"], gpu_p["mtp.q_norm"],
+                gpu_p["mtp.k_norm"], gpu_p["mtp.post_ln"], gpu_p["mtp.gate_proj"],
+                gpu_p["mtp.up_proj"], gpu_p["mtp.down_proj"],
+            )
+            hm = _dense_layer_body(hm, *mtp_args, cos_t, sin_t)
             hm = rms_norm(hm, gpu_p["mtp.out_norm"])
             ce2, _ = chunked_ce_z(hm, seqs[:, 2:], SEQ_LEN - 2)
         else:
@@ -718,27 +929,11 @@ def train_main(args: argparse.Namespace) -> None:
         return total, ce1.detach(), ce2.detach(), rz_mean.detach(), load_mat
 
     @torch.no_grad()
-    def newton_schulz_5_gpu(g2d: torch.Tensor) -> torch.Tensor:
-        a, b, c = 3.4445, -4.7750, 2.0315
-        xf = g2d.float()
-        x = (xf / (xf.norm() + 1e-7)).to(torch.bfloat16)
-        tr = x.shape[0] > x.shape[1]
-        if tr:
-            x = x.T
-        for _ in range(5):
-            A = x @ x.T
-            x = a * x + (b * A + c * (A @ A)) @ x
-        if tr:
-            x = x.T
-        return x.float()
-
-    @torch.no_grad()
     def optimizer_step(lr_m: float, lr_a: float, step_i: int, inv_ga: float, avg_load: torch.Tensor, gamma: float) -> float:
-        # Global L2 norm
         sq = torch.zeros((), device=dev, dtype=torch.float32)
         for p in gpu_p.values():
             if p.grad is not None:
-                sq = sq + (p.grad.float() * inv_ga).pow(2).sum()
+                sq.add_((p.grad.float() * inv_ga).pow(2).sum())
         gnorm = float(sq.sqrt().item())
         cscale = min(1.0, CLIP_NORM / (gnorm + 1e-6))
         bc1 = 1.0 - (ADAM_B1 ** step_i)
@@ -748,49 +943,74 @@ def train_main(args: argparse.Namespace) -> None:
             gp = gpu_p[name]
             if gp.grad is None:
                 continue
-            g_gpu = gp.grad.float() * (inv_ga * cscale)
+            g_scale = inv_ga * cscale
             if is_m:
+                adj = 0.2 * math.sqrt(float(max(shape[-2], shape[-1])))
+                wd_fac = 1.0 - lr_m * MUON_WD
+                step_alpha = -lr_m * adj
                 if cpu_offload:
-                    g_cpu = g_gpu.cpu()
+                    g_cpu = gp.grad.float().cpu() * g_scale
                     m_prev = muon_m[name].float()
                     m_new = (MUON_BETA * m_prev + (1.0 - MUON_BETA) * g_cpu).to(torch.bfloat16)
                     u = (MUON_BETA * m_new.float() + (1.0 - MUON_BETA) * g_cpu).to(torch.bfloat16)
-                    # Run NS5 on GPU matrix-by-matrix (tiny VRAM, fast Tensor Cores).
                     u_flat = u.view(-1, shape[-2], shape[-1])
-                    orth_flat = torch.empty_like(u_flat, dtype=torch.float32)
-                    for idx in range(u_flat.shape[0]):
-                        orth_flat[idx] = newton_schulz_5_gpu(u_flat[idx].to(dev)).cpu()
-                    adj = 0.2 * math.sqrt(float(max(shape[-2], shape[-1])))
-                    master[name].mul_(1.0 - lr_m * MUON_WD).add_(orth_flat.view(shape), alpha=-lr_m * adj)
+                    m_flat = master[name].view(-1, shape[-2], shape[-1])
+                    for s in range(0, u_flat.shape[0], NS_BATCH_SIZE):
+                        e = min(s + NS_BATCH_SIZE, u_flat.shape[0])
+                        orth_c = ns5_batched(u_flat[s:e].to(dev)).cpu()
+                        m_flat[s:e].mul_(wd_fac).add_(orth_c, alpha=step_alpha)
                     muon_m[name] = m_new
                     gp.copy_(master[name].to(torch.bfloat16))
+                elif name in muon_m_i8:
+                    q_all, s_all = muon_m_i8[name]
+                    q_flat = q_all.view(-1, shape[-2], shape[-1])
+                    s_flat = s_all.view(-1, shape[-2], shape[-1] // 128)
+                    g_flat = gp.grad.view(-1, shape[-2], shape[-1])
+                    m_flat = master[name].view(-1, shape[-2], shape[-1])
+                    gp_flat = gp.view(-1, shape[-2], shape[-1])
+                    for s in range(0, q_flat.shape[0], NS_BATCH_SIZE):
+                        e = min(s + NS_BATCH_SIZE, q_flat.shape[0])
+                        gc = g_flat[s:e].float() * g_scale
+                        mp = _torch_dequantize_int8_block(q_flat[s:e], s_flat[s:e], torch, 128)
+                        mn = MUON_BETA * mp + (1.0 - MUON_BETA) * gc
+                        u = (MUON_BETA * mn + (1.0 - MUON_BETA) * gc).to(torch.bfloat16)
+                        orth_c = ns5_batched(u)
+                        m_flat[s:e].mul_(wd_fac).add_(orth_c, alpha=step_alpha)
+                        gp_flat[s:e].copy_(m_flat[s:e].to(torch.bfloat16))
+                        qc, sc = _torch_quantize_int8_block(mn, torch, 128)
+                        q_flat[s:e].copy_(qc)
+                        s_flat[s:e].copy_(sc)
                 else:
-                    m_new = (MUON_BETA * muon_m[name].float() + (1.0 - MUON_BETA) * g_gpu).to(torch.bfloat16)
-                    u = (MUON_BETA * m_new.float() + (1.0 - MUON_BETA) * g_gpu).to(torch.bfloat16)
-                    u_flat = u.view(-1, shape[-2], shape[-1])
-                    orth_flat = torch.stack([newton_schulz_5_gpu(u_flat[idx]) for idx in range(u_flat.shape[0])], dim=0)
-                    adj = 0.2 * math.sqrt(float(max(shape[-2], shape[-1])))
-                    master[name] = master[name].to(dev) if master[name].device != dev else master[name]
-                    master[name].mul_(1.0 - lr_m * MUON_WD).add_(orth_flat.view(shape), alpha=-lr_m * adj)
-                    muon_m[name] = m_new
-                    gp.copy_(master[name].to(torch.bfloat16))
+                    g_flat = gp.grad.view(-1, shape[-2], shape[-1])
+                    mm_flat = muon_m[name].view(-1, shape[-2], shape[-1])
+                    m_flat = master[name].view(-1, shape[-2], shape[-1])
+                    gp_flat = gp.view(-1, shape[-2], shape[-1])
+                    for s in range(0, g_flat.shape[0], NS_BATCH_SIZE):
+                        e = min(s + NS_BATCH_SIZE, g_flat.shape[0])
+                        gc = g_flat[s:e].float() * g_scale
+                        mn = (MUON_BETA * mm_flat[s:e].float() + (1.0 - MUON_BETA) * gc).to(torch.bfloat16)
+                        u = (MUON_BETA * mn.float() + (1.0 - MUON_BETA) * gc).to(torch.bfloat16)
+                        orth_c = ns5_batched(u)
+                        m_flat[s:e].mul_(wd_fac).add_(orth_c, alpha=step_alpha)
+                        mm_flat[s:e].copy_(mn)
+                        gp_flat[s:e].copy_(m_flat[s:e].to(torch.bfloat16))
             else:
                 wd = EMBED_WD if name == "embed_tokens" else 0.0
                 if cpu_offload:
-                    g_cpu = g_gpu.cpu()
+                    g_cpu = gp.grad.float().cpu() * g_scale
                     mn = adam_m[name].mul_(ADAM_B1).add_(g_cpu, alpha=1.0 - ADAM_B1)
                     vn = adam_v[name].mul_(ADAM_B2).addcmul_(g_cpu, g_cpu, value=1.0 - ADAM_B2)
                     master[name].mul_(1.0 - lr_a * wd).addcdiv_(mn / bc1, (vn / bc2).sqrt().add_(ADAM_EPS), value=-lr_a)
                     gp.copy_(master[name].to(torch.bfloat16))
                 else:
-                    master[name] = master[name].to(dev) if master[name].device != dev else master[name]
+                    g_gpu = gp.grad.float() * g_scale
                     mn = adam_m[name].mul_(ADAM_B1).add_(g_gpu, alpha=1.0 - ADAM_B1)
                     vn = adam_v[name].mul_(ADAM_B2).addcmul_(g_gpu, g_gpu, value=1.0 - ADAM_B2)
                     master[name].mul_(1.0 - lr_a * wd).addcdiv_(mn / bc1, (vn / bc2).sqrt().add_(ADAM_EPS), value=-lr_a)
                     gp.copy_(master[name].to(torch.bfloat16))
             gp.grad = None
 
-        e_bias.add_(torch.sign((1.0 / float(CFG_MOE["num_experts"])) - avg_load), alpha=gamma)
+        e_bias.add_(torch.sign((1.0 / float(E_c)) - avg_load), alpha=gamma)
         return gnorm
 
     @torch.no_grad()
@@ -801,9 +1021,14 @@ def train_main(args: argparse.Namespace) -> None:
         for name, _, is_m in specs:
             tensors[f"p.{name}"] = (master[name].cpu().numpy(), "F32")
             if is_m:
-                q8, sc = quantize_int8_block(muon_m[name].float().cpu().numpy())
-                tensors[f"mm_q.{name}"] = (q8, "I8")
-                tensors[f"mm_s.{name}"] = (sc, "F16")
+                if name in muon_m_i8:
+                    q8_t, sc_t = muon_m_i8[name]
+                    tensors[f"mm_q.{name}"] = (q8_t.cpu().numpy(), "I8")
+                    tensors[f"mm_s.{name}"] = (sc_t.cpu().numpy(), "F16")
+                else:
+                    q8, sc = quantize_int8_block(muon_m[name].float().cpu().numpy())
+                    tensors[f"mm_q.{name}"] = (q8, "I8")
+                    tensors[f"mm_s.{name}"] = (sc, "F16")
             else:
                 tensors[f"am.{name}"] = (adam_m[name].cpu().numpy(), "F32")
                 tensors[f"av.{name}"] = (adam_v[name].cpu().numpy(), "F32")
@@ -817,7 +1042,20 @@ def train_main(args: argparse.Namespace) -> None:
             "data_cursors": cur_snap,
             "state_bytes": sz,
         }, indent=2), encoding="utf-8")
-        log(f"CHECKPOINT SAVED step={step_i} tokens={tok_seen:,} size={sz / 1e9:.2f} GB")
+        hf_msg = ""
+        if not args.no_export_hf:
+            try:
+                script_dir = str(Path(__file__).resolve().parent)
+                if script_dir not in sys.path:
+                    sys.path.insert(0, script_dir)
+                import export_qwen3_moe_hf as exp_mod
+
+                hf_dir = Path(args.work_dir) / "hf_ckpt"
+                er = exp_mod.export_checkpoint(out_dir / "state.safetensors", CFG_MOE, hf_dir, tok_dir=Path(args.tok_dir), export_mtp=True)
+                hf_msg = f" hf={er['model_bytes'] / 1e9:.2f}GB ({er['keys']} keys)"
+            except Exception as exc:
+                log(f"WARN hf_ckpt export failed: {exc}")
+        log(f"CHECKPOINT SAVED step={step_i} tokens={tok_seen:,} size={sz / 1e9:.2f} GB{hf_msg}")
 
     @torch.no_grad()
     def eval_all(step_i: int) -> dict[str, Any]:
@@ -857,14 +1095,38 @@ def train_main(args: argparse.Namespace) -> None:
     cur_cursors = cursors
     eval_hist: dict[str, Any] = {}
     step_times: list[float] = []
+    cur_step = start_step
+    last_tok_s = 0.0
     deadline = T0 + args.max_hours * 3600.0
+    rep_path = Path(args.work_dir) / "ameli_zero_3b_cuda_report.json"
+
+    def write_report() -> None:
+        rep_path.parent.mkdir(parents=True, exist_ok=True)
+        rep_path.write_text(json.dumps({
+            "project": "Ameli-Zero-3B-A0.8B v0.1",
+            "backend": "pytorch_cuda",
+            "gpu_name": gpu_name,
+            "vram_gib": round(vram_gb, 2),
+            "cpu_offload": cpu_offload,
+            "int8_muon_m": int8_muon_m,
+            "compile": use_compile,
+            "unckpt_every": args.unckpt_every,
+            "step": cur_step,
+            "tokens_seen": tokens_seen,
+            "tok_s": round(last_tok_s, 1),
+            "peak_vram_gib": round(torch.cuda.max_memory_allocated(dev) / (1024**3), 2),
+            "eval_curves": eval_hist,
+            "elapsed_sec": round(time.time() - T0, 1),
+        }, indent=2) + "\n", encoding="utf-8")
 
     try:
         eval_hist[str(start_step)] = eval_all(start_step)
+        write_report()
         for step in range(start_step + 1, args.max_steps + 1):
             if time.time() >= deadline:
                 log(f"Wall-clock budget {args.max_hours}h hit at step={step - 1}; checkpointing cleanly.")
                 save_resume(step - 1, tokens_seen, cur_cursors)
+                write_report()
                 break
             if cur_seqs is None or cur_pos + args.global_batch_seqs > cur_seqs.shape[0]:
                 cur_seqs, cur_cursors = producer.next_chunk()
@@ -890,31 +1152,27 @@ def train_main(args: argparse.Namespace) -> None:
             gnorm = optimizer_step(args.lr_muon * mult, args.lr_adam * mult, step, inv_ga, ld_sum * inv_ga, gamma)
             dt = time.time() - t_s
             tokens_seen += tokens_per_step
+            cur_step = step
             if step > start_step + 1:
                 step_times.append(dt)
             assert math.isfinite(ce1_s) and math.isfinite(gnorm), f"Non-finite at step {step}"
 
-            if step == start_step + 1 or step % 5 == 0:
-                avg_s = sum(step_times[-10:]) / len(step_times[-10:]) if step_times else dt
-                tok_s = tokens_per_step / avg_s
-                log(f"step={step:5d} ce={ce1_s*inv_ga:.4f} mtp={ce2_s*inv_ga:.4f} rz={rz_s*inv_ga:.2f} gn={gnorm:.3f} tok/s={tok_s:,.0f} dt={avg_s:.1f}s")
+            avg_s = sum(step_times[-10:]) / len(step_times[-10:]) if step_times else dt
+            last_tok_s = tokens_per_step / avg_s
+            if step <= start_step + 5 or step % 5 == 0:
+                peak_gb = torch.cuda.max_memory_allocated(dev) / (1024**3)
+                log(f"step={step:5d} ce={ce1_s*inv_ga:.4f} mtp={ce2_s*inv_ga:.4f} rz={rz_s*inv_ga:.2f} gn={gnorm:.3f} tok/s={last_tok_s:,.0f} dt={avg_s:.1f}s peak={peak_gb:.2f}GiB tok_seen={tokens_seen/1e6:.1f}M")
             if step % args.eval_every == 0:
                 eval_hist[str(step)] = eval_all(step)
+                write_report()
             if step % args.save_every == 0:
                 save_resume(step, tokens_seen, cur_cursors)
+                write_report()
         else:
             save_resume(args.max_steps, tokens_seen, cur_cursors)
+            write_report()
     finally:
         producer.stop()
-
-    (Path(args.work_dir) / "ameli_zero_3b_cuda_report.json").write_text(json.dumps({
-        "project": "Ameli-Zero-3B-A0.8B v0.1",
-        "backend": "pytorch_cuda",
-        "cpu_offload": cpu_offload,
-        "tokens_seen": tokens_seen,
-        "eval_curves": eval_hist,
-        "elapsed_sec": round(time.time() - T0, 1),
-    }, indent=2), encoding="utf-8")
 
 
 def main() -> None:
@@ -926,6 +1184,10 @@ def main() -> None:
     ap.add_argument("--work-dir", default="/content/ameli_zero_run")
     ap.add_argument("--cache-dir", default="/content/zero_stream")
     ap.add_argument("--cpu-offload", action="store_true", default=None)
+    ap.add_argument("--int8-muon-m", action="store_true", default=None)
+    ap.add_argument("--no-compile", action="store_true")
+    ap.add_argument("--no-export-hf", action="store_true")
+    ap.add_argument("--unckpt-every", type=int, default=0)
     ap.add_argument("--global-batch-seqs", type=int, default=64)
     ap.add_argument("--microbatch", type=int, default=1)
     ap.add_argument("--eval-seqs", type=int, default=16)
@@ -934,7 +1196,7 @@ def main() -> None:
     ap.add_argument("--decay-steps", type=int, default=0)
     ap.add_argument("--lr-muon", type=float, default=1e-3)
     ap.add_argument("--lr-adam", type=float, default=3e-4)
-    ap.add_argument("--chunk-tokens", type=int, default=100_000_000)
+    ap.add_argument("--chunk-tokens", type=int, default=50_000_000)
     ap.add_argument("--eval-every", type=int, default=100)
     ap.add_argument("--save-every", type=int, default=200)
     ap.add_argument("--max-hours", type=float, default=6.0)

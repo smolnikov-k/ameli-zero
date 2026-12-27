@@ -17,6 +17,7 @@ CRITICAL: Never upgrade/install jax, jaxlib, libtpu, flax, or optax on Kaggle TP
 from __future__ import annotations
 
 import argparse
+import functools
 import hashlib
 import json
 import math
@@ -123,6 +124,34 @@ def dequantize_int8_block(q_int8, scales_fp16, block: int = 128):
     orig_shape = q_int8.shape
     qb = np.ascontiguousarray(q_int8, dtype=np.float32).reshape(-1, block)
     sb = np.ascontiguousarray(scales_fp16, dtype=np.float32).reshape(-1, 1)
+    return (qb * sb).reshape(orig_shape)
+
+
+EXPERT_4D_KEYS = frozenset({
+    "moe_layers.e_gate_proj",
+    "moe_layers.e_up_proj",
+    "moe_layers.e_down_proj",
+})
+
+
+def jnp_quantize_int8_block(arr, block: int = 128):
+    import jax.numpy as jnp
+
+    orig_shape = arr.shape
+    blocks = arr.astype(jnp.float32).reshape(-1, block)
+    mx = jnp.max(jnp.abs(blocks), axis=1)
+    scales = (mx / 127.0).astype(jnp.float16)
+    safe = jnp.where(scales.astype(jnp.float32) > 0, scales.astype(jnp.float32), 1.0)[:, None]
+    q = jnp.clip(jnp.rint(blocks / safe), -127.0, 127.0).astype(jnp.int8)
+    return q.reshape(orig_shape), scales.reshape(orig_shape[:-1] + (orig_shape[-1] // block,))
+
+
+def jnp_dequantize_int8_block(q_int8, scales_fp16, block: int = 128):
+    import jax.numpy as jnp
+
+    orig_shape = q_int8.shape
+    qb = q_int8.astype(jnp.float32).reshape(-1, block)
+    sb = scales_fp16.astype(jnp.float32).reshape(-1, 1)
     return (qb * sb).reshape(orig_shape)
 
 
@@ -287,7 +316,7 @@ class StreamingTokenProducer:
         self.seed = seed
         self.cursors: dict[str, dict[str, int]] = cursors or {}
         self.catalog: dict[str, list[dict[str, Any]]] = {}
-        self.q: queue.Queue[tuple[Any, dict[str, dict[str, int]]]] = queue.Queue(maxsize=2)
+        self.q: queue.Queue[tuple[Any, dict[str, dict[str, int]]]] = queue.Queue(maxsize=3)
         self.stop_evt = threading.Event()
         self.err: Exception | None = None
         self.thread: threading.Thread | None = None
@@ -846,6 +875,8 @@ def main() -> None:
     ap.add_argument("--val-dir", default="/kaggle/input/ameli-zero-stage-0-tokenizer-val/val_tokens")
     ap.add_argument("--resume-dir", default="")
     ap.add_argument("--work-dir", default="/kaggle/working")
+    ap.add_argument("--cache-dir", default="/tmp/zero_stream")
+    ap.add_argument("--low-mem-single-chip", action="store_true", default=None)
     ap.add_argument("--global-batch-seqs", type=int, default=64)
     ap.add_argument("--microbatch-global", type=int, default=8)
     ap.add_argument("--max-steps", type=int, default=20000)
@@ -853,7 +884,7 @@ def main() -> None:
     ap.add_argument("--decay-steps", type=int, default=0)
     ap.add_argument("--lr-muon", type=float, default=1e-3)
     ap.add_argument("--lr-adam", type=float, default=3e-4)
-    ap.add_argument("--chunk-tokens", type=int, default=200_000_000)
+    ap.add_argument("--chunk-tokens", type=int, default=50_000_000)
     ap.add_argument("--eval-every", type=int, default=250)
     ap.add_argument("--save-every", type=int, default=500)
     ap.add_argument("--max-hours", type=float, default=7.8)
@@ -885,9 +916,13 @@ def main() -> None:
     from tokenizers import Tokenizer
 
     devs = jax.devices()
-    assert len(devs) == 8 and devs[0].platform == "tpu", f"Need 8 TPU devices, got {devs}"
+    n_devs = len(devs)
+    assert n_devs >= 1 and devs[0].platform == "tpu", f"Need >=1 TPU device, got {devs}"
+    dev_kind = str(getattr(devs[0], "device_kind", ""))
+    low_mem_single_chip = args.low_mem_single_chip if args.low_mem_single_chip is not None else (n_devs == 1)
+    peak_tflops = 918e12 if "v6" in dev_kind.lower() else (float(n_devs) * 197e12)
     cpu_dev = jax.devices("cpu")[0]
-    log(f"TPU READY: jax={jax.__version__}, devices={len(devs)}, cfg=Ameli-Zero-3B-A0.8B")
+    log(f"TPU READY: jax={jax.__version__}, devices={n_devs} ({dev_kind}), low_mem_single_chip={low_mem_single_chip}, peak_tflops={peak_tflops/1e12:.0f}")
 
     tok_dir = Path(args.tok_dir)
     if not (tok_dir / "tokenizer.json").exists():
@@ -985,7 +1020,13 @@ def main() -> None:
     muon_m = {}
     for k in list(muon_m_cpu.keys()):
         v = muon_m_cpu.pop(k)
-        muon_m[k] = jax.device_put(v, choose_sharding(k, v.shape))
+        if low_mem_single_chip and k in EXPERT_4D_KEYS:
+            q_np, s_np = quantize_int8_block(np.asarray(v, dtype=np.float32))
+            sh = choose_sharding(k, q_np.shape)
+            sh_s = NamedSharding(mesh, P()) if n_devs == 1 else choose_sharding(k, s_np.shape)
+            muon_m[k] = (jax.device_put(q_np, sh), jax.device_put(s_np, sh_s))
+        else:
+            muon_m[k] = jax.device_put(v, choose_sharding(k, v.shape))
     adam_m = {}
     for k in list(adam_m_cpu.keys()):
         v = adam_m_cpu.pop(k)
@@ -1013,9 +1054,16 @@ def main() -> None:
         _, (ce1, _, _, rz, ld) = compute_moe_loss(p, eb, mb, cos_t, sin_t, attn_backend, use_mtp=False)
         return ce1, rz, ld
 
-    @jax.jit
+    @functools.partial(jax.jit, donate_argnums=(0, 1, 2, 3, 4))
     def train_step(p, eb, mm_d, am_d, av_d, batch_mb, lr_m, lr_a, step_f, bias_gamma):
-        zg = jax.tree_util.tree_map(jnp.zeros_like, p)
+        if low_mem_single_chip:
+            def _z_init(kp, leaf):
+                ps_ = path_str(kp)
+                dt_ = jnp.bfloat16 if ps_ in EXPERT_4D_KEYS else jnp.float32
+                return jnp.zeros(leaf.shape, dtype=dt_)
+            zg = jax.tree_util.tree_map_with_path(_z_init, p)
+        else:
+            zg = jax.tree_util.tree_map(jnp.zeros_like, p)
 
         def mb_loss(pp, mb):
             return compute_moe_loss(pp, eb, mb, cos_t, sin_t, attn_backend, use_mtp=True)
@@ -1023,19 +1071,23 @@ def main() -> None:
         def accum(carry, mb):
             g_acc, c1, c2, rz_s, ld_s = carry
             (_, (ce1, ce2, _, rz, ld)), g = jax.value_and_grad(mb_loss, has_aux=True)(p, mb)
-            return (jax.tree_util.tree_map(lambda a, b: a + b, g_acc, g), c1 + ce1, c2 + ce2, rz_s + rz, ld_s + ld), None
+            if low_mem_single_chip:
+                g_acc = jax.tree_util.tree_map(lambda a, b: a + b.astype(a.dtype), g_acc, g)
+            else:
+                g_acc = jax.tree_util.tree_map(lambda a, b: a + b, g_acc, g)
+            return (g_acc, c1 + ce1, c2 + ce2, rz_s + rz, ld_s + ld), None
 
         z_ld = jnp.zeros_like(eb)
         (grads, c1, c2, rz_s, ld_s), _ = jax.lax.scan(accum, (zg, jnp.float32(0.0), jnp.float32(0.0), jnp.float32(0.0), z_ld), batch_mb)
         inv = 1.0 / float(grad_accum)
-        grads = jax.tree_util.tree_map(lambda g: g * inv, grads)
+        grads = jax.tree_util.tree_map(lambda g: (g.astype(jnp.float32) * inv).astype(g.dtype) if low_mem_single_chip else g * inv, grads)
         ce1, ce2, rz, avg_load = c1 * inv, c2 * inv, rz_s * inv, ld_s * inv
 
         # Global clip
         sq = sum(jnp.sum(g.astype(jnp.float32) ** 2) for g in jax.tree_util.tree_leaves(grads))
         gnorm = jnp.sqrt(sq + 1e-12)
         cscale = jnp.minimum(1.0, CLIP_NORM / (gnorm + 1e-6))
-        grads = jax.tree_util.tree_map(lambda g: g * cscale, grads)
+        grads = jax.tree_util.tree_map(lambda g: (g.astype(jnp.float32) * cscale).astype(g.dtype) if low_mem_single_chip else g * cscale, grads)
 
         p_l = jax.tree_util.tree_leaves(p)
         g_l = jax.tree_util.tree_leaves(grads)
@@ -1047,9 +1099,12 @@ def main() -> None:
         bc2 = 1.0 - (ADAM_B2 ** step_f)
 
         for ps, is_m, w, g in zip(key_paths, muon_flags, p_l, g_l):
+            gf = g.astype(jnp.float32)
             if is_m:
-                m_new = (MUON_BETA * mm_d[ps].astype(jnp.float32) + (1.0 - MUON_BETA) * g).astype(jnp.bfloat16)
-                u = (MUON_BETA * m_new.astype(jnp.float32) + (1.0 - MUON_BETA) * g).astype(jnp.bfloat16)
+                is_i8 = isinstance(mm_d[ps], tuple)
+                m_prev_f = jnp_dequantize_int8_block(mm_d[ps][0], mm_d[ps][1]) if is_i8 else mm_d[ps].astype(jnp.float32)
+                m_new_f = MUON_BETA * m_prev_f + (1.0 - MUON_BETA) * gf
+                u = (MUON_BETA * m_new_f + (1.0 - MUON_BETA) * gf).astype(jnp.bfloat16)
                 if u.ndim == 2:
                     orth = newton_schulz_5(u)
                 elif u.ndim == 3:
@@ -1060,11 +1115,11 @@ def main() -> None:
                     raise ValueError(f"Unexpected Muon ndim {u.ndim} for {ps}")
                 adj = 0.2 * math.sqrt(float(max(w.shape[-2], w.shape[-1])))
                 new_p_l.append(w * (1.0 - lr_m * MUON_WD) - lr_m * adj * orth)
-                new_mm[ps] = m_new
+                new_mm[ps] = jnp_quantize_int8_block(m_new_f) if is_i8 else m_new_f.astype(jnp.bfloat16)
             else:
                 wd = EMBED_WD if ps == "embed_tokens" else 0.0
-                mn = ADAM_B1 * am_d[ps] + (1.0 - ADAM_B1) * g
-                vn = ADAM_B2 * av_d[ps] + (1.0 - ADAM_B2) * (g * g)
+                mn = ADAM_B1 * am_d[ps] + (1.0 - ADAM_B1) * gf
+                vn = ADAM_B2 * av_d[ps] + (1.0 - ADAM_B2) * (gf * gf)
                 new_p_l.append(w * (1.0 - lr_a * wd) - lr_a * (mn / bc1) / (jnp.sqrt(vn / bc2) + ADAM_EPS))
                 new_am[ps] = mn
                 new_av[ps] = vn
@@ -1094,7 +1149,10 @@ def main() -> None:
         for ps, is_m, leaf in zip(key_paths, muon_flags, jax.tree_util.tree_leaves(ph)):
             tensors[f"p.{ps}"] = (leaf, "F32")
             if is_m:
-                q8, sc = quantize_int8_block(mmh[ps])
+                if isinstance(mmh[ps], tuple):
+                    q8, sc = mmh[ps]
+                else:
+                    q8, sc = quantize_int8_block(mmh[ps])
                 tensors[f"mm_q.{ps}"] = (q8, "I8")
                 tensors[f"mm_s.{ps}"] = (sc, "F16")
             else:
@@ -1127,7 +1185,7 @@ def main() -> None:
         log(f"EVAL step={step_i}: " + " | ".join(f"{d}={v['loss']:.4f}" for d, v in res.items()))
         return res
 
-    producer = StreamingTokenProducer(tok, Path("/tmp/zero_stream"), chunk_tokens=args.chunk_tokens, cursors=cursors)
+    producer = StreamingTokenProducer(tok, Path(args.cache_dir), chunk_tokens=args.chunk_tokens, cursors=cursors)
     producer.start()
 
     cur_seqs = None
@@ -1135,15 +1193,39 @@ def main() -> None:
     cur_cursors = cursors
     eval_hist: dict[str, Any] = {}
     step_times: list[float] = []
+    cur_step = start_step
+    last_tok_s = 0.0
+    last_mfu = 0.0
     deadline = T0 + args.max_hours * 3600.0
     b_sh = NamedSharding(mesh, P(None, "fsdp", None))
+    rep_path = Path(args.work_dir) / "ameli_zero_3b_report.json"
+
+    def write_report() -> None:
+        rep_path.parent.mkdir(parents=True, exist_ok=True)
+        rep_path.write_text(json.dumps({
+            "project": "Ameli-Zero-3B-A0.8B v0.1",
+            "backend": f"jax_tpu_{n_devs}",
+            "device_kind": dev_kind,
+            "low_mem_single_chip": low_mem_single_chip,
+            "backbone_params": backbone_n,
+            "mtp_params": mtp_n,
+            "step": cur_step,
+            "tokens_seen": tokens_seen,
+            "tok_s": round(last_tok_s, 1),
+            "mfu_pct": round(last_mfu, 2),
+            "attn_backend": attn_backend,
+            "eval_curves": eval_hist,
+            "elapsed_sec": round(time.time() - T0, 1),
+        }, indent=2) + "\n", encoding="utf-8")
 
     try:
         eval_hist[str(start_step)] = eval_all(start_step)
+        write_report()
         for step in range(start_step + 1, args.max_steps + 1):
             if time.time() >= deadline:
                 log(f"Reached wall-clock budget {args.max_hours}h at step={step - 1}; checkpointing cleanly.")
                 save_resume(step - 1, tokens_seen, cur_cursors)
+                write_report()
                 break
             if cur_seqs is None or cur_pos + args.global_batch_seqs > cur_seqs.shape[0]:
                 cur_seqs, cur_cursors = producer.next_chunk()
@@ -1162,41 +1244,36 @@ def main() -> None:
             c1f, c2f, rzf, gnf = float(ce1), float(ce2), float(rz), float(gn)
             dt = time.time() - t_s
             tokens_seen += tokens_per_step
+            cur_step = step
             if step > start_step + 1:
                 step_times.append(dt)
             assert math.isfinite(c1f) and math.isfinite(gnf), f"Non-finite at step {step}: {c1f}, {gnf}"
 
-            if step == start_step + 1 or step % 25 == 0:
+            avg_s = sum(step_times[-25:]) / len(step_times[-25:]) if step_times else dt
+            last_tok_s = tokens_per_step / avg_s
+            active_n = 766_069_504.0
+            last_mfu = (6.0 * active_n * last_tok_s / peak_tflops) * 100.0
+            if step <= start_step + 5 or step % 10 == 0:
                 ld_np = np.asarray(jax.device_get(ld))
                 ld_min, ld_max = float(ld_np.min()), float(ld_np.max())
-                avg_s = sum(step_times[-25:]) / len(step_times[-25:]) if step_times else dt
-                tok_s = tokens_per_step / avg_s
-                active_n = 766_069_504.0
-                mfu = (6.0 * active_n * tok_s / (8.0 * 197e12)) * 100.0
                 log(
                     f"step={step:5d} ce={c1f:.4f} mtp={c2f:.4f} rz={rzf:.2f} gn={gnf:.3f} "
-                    f"load=[{ld_min:.4f},{ld_max:.4f}] tok/s={tok_s:,.0f} MFU={mfu:.2f}%"
+                    f"load=[{ld_min:.4f},{ld_max:.4f}] tok/s={last_tok_s:,.0f} MFU={last_mfu:.2f}% dt={avg_s:.1f}s tok_seen={tokens_seen/1e6:.1f}M"
                 )
 
             if step % args.eval_every == 0:
                 eval_hist[str(step)] = eval_all(step)
+                write_report()
             if step % args.save_every == 0:
                 save_resume(step, tokens_seen, cur_cursors)
+                write_report()
         else:
             save_resume(args.max_steps, tokens_seen, cur_cursors)
+            write_report()
     finally:
         producer.stop()
 
-    report = {
-        "project": "Ameli-Zero-3B-A0.8B v0.1",
-        "backbone_params": backbone_n,
-        "mtp_params": mtp_n,
-        "tokens_seen": tokens_seen,
-        "attn_backend": attn_backend,
-        "eval_curves": eval_hist,
-        "elapsed_sec": round(time.time() - T0, 1),
-    }
-    (Path(args.work_dir) / "ameli_zero_3b_report.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
+    write_report()
     log(f"DONE Ameli-Zero-3B-A0.8B session: tokens_seen={tokens_seen:,}")
 
 
