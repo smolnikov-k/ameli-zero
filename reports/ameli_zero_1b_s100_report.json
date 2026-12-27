@@ -1,0 +1,55 @@
+{
+  "project": "Ameli-Zero-1B v0.1",
+  "backend": "pytorch_cuda_resident",
+  "backbone_params": 994158080,
+  "mtp_params": 33431296,
+  "tokens_seen": 13107200,
+  "eval_curves": {
+    "0": {
+      "ru": {
+        "loss": 11.08757,
+        "ppl": 65353.982
+      },
+      "tt": {
+        "loss": 11.09434,
+        "ppl": 65797.938
+      },
+      "en": {
+        "loss": 11.1061,
+        "ppl": 66576.004
+      },
+      "code": {
+        "loss": 11.11054,
+        "ppl": 66872.478
+      },
+      "math": {
+        "loss": 11.10645,
+        "ppl": 66599.206
+      }
+    },
+    "100": {
+      "ru": {
+        "loss": 7.23143,
+        "ppl": 1382.192
+      },
+      "tt": {
+        "loss": 7.48338,
+        "ppl": 1778.24
+      },
+      "en": {
+        "loss": 6.72968,
+        "ppl": 836.881
+      },
+      "code": {
+        "loss": 6.80302,
+        "ppl": 900.564
+      },
+      "math": {
+        "loss": 6.4474,
+        "ppl": 631.057
+      }
+    }
+  },
+  "peak_vram_gib": 17.26,
+  "elapsed_sec": 3553.1
+}

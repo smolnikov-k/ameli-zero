@@ -73,3 +73,31 @@ Every completed stage exports a SHA-256 anchored JSON receipt containing:
 ### Stage 1 Promotion Decision
 - Because our `49K` tokenizer + frozen val suite are already verified and mounted via `kernel_sources`, replaced the doomed queued v1 TPU smoke (old `.jsonl` bug) directly with flagship **`Ameli-Zero-3B-A0.8B v0.1`** Stage 1 (`smolnikov/ameli-zero-3b-moe-s1-tpu`, `2.974B` total / `766.1M` active, Muon Moonlight + AdamW, DeepSeek-V3 Aux-Loss-Free, `MTP-1`, WSD, blockwise `int8` Muon momentum resume state).
 - Fixed 4 pre-launch audited bugs in `train_ameli_zero_3b_moe_tpu.py`: (1) `B, T = seqs.shape` unpack, (2) CPU-device parameter init (`377 GiB RAM`) before leaf-by-leaf TPU sharding to prevent chip-0 OOM, (3) auto-discovery of mounted `/kaggle/input/**/tokenizer.json`, (4) `max_steps=20000, max_hours=7.8` pacing + `--cpu-self-test` round-trip check (`PASS`).
+
+---
+
+## Entry #003 - 2026-12-27 15:15 MSK - `Ameli-Zero-1B v0.1` `step=100` Baseline Archived & Vectorized `3B-A0.8B` Trainers (`4d4a2e4`)
+
+### `Ameli-Zero-1B v0.1` Dense Baseline (`step=0 -> 100`, Colab `L4`, `13,107,200` tokens)
+- Config: `994,158,080` backbone + `33,431,296` `MTP-1`, `354` HF `Qwen3ForCausalLM` tensors, sovereign `49,152` BPE, Muon (Moonlight) + AdamW, WSD (`warmup=300`), `global_batch_seqs=32`, `microbatch=2`, `SEQ_LEN=4096`.
+- Optimization jump: eager `2,401 tok/s` -> single-graph `torch.compile` + `--unckpt-every 3` + `CE_CHUNK_TOKENS=1024` = **`3,870-3,882 tok/s`** (`dt=33.8-33.9s`, `peak=17.26 GiB / 22.0 GiB`, zero OOM, `8.76x` vs MoE `cpu_offload` `442 tok/s`).
+- Train loss trajectory: `s1: 11.0977 -> s10: 10.7633 -> s20: 9.6697 -> s30: 8.8602 -> s40: 8.1821 -> s50: 7.9644 -> s60: 7.6426 -> s70: 7.4506 -> s80: 7.3272 -> s90: 6.6279 -> s100: 6.4787` (`mtp: 11.1027 -> 7.7300`, `gn: 0.864 -> 0.127`).
+- **Frozen 5-domain validation curve (`step=0 -> step=100`, `13.1M` tokens, `elapsed=3553.1s`):**
+
+| Domain | `step=0` loss / ppl | `step=100` loss / ppl | Delta |
+| :--- | ---: | ---: | ---: |
+| `ru` | `11.08757` / `65,353.98` | **`7.23143` / `1,382.19`** | `-3.856` |
+| `tt` | `11.09434` / `65,797.94` | **`7.48338` / `1,778.24`** | `-3.611` |
+| `en` | `11.10610` / `66,576.00` | **`6.72968` / `836.88`** | `-4.376` |
+| `code` | `11.11054` / `66,872.48` | **`6.80302` / `900.56`** | `-4.308` |
+| `math` | `11.10645` / `66,599.21` | **`6.44740` / `631.06`** | `-4.659` |
+
+- **Google Drive archive (`push-from-colab` `24.2-24.8 MB/s`, MD5/SHA-256 verified):**
+  - `Ameli-Models/experiments/ameli-zero-stage0` (`1on8Yq2H8V6z7vmm4c-zbifQgAkmEu9pO`): `ameli_zero_val_tokens.tar.gz` (`11Xw8WPRpehSRhinJThvP1Aw0CM1YUXV-`, `14,305,030 B`, `sha256: 7efaffe608d9bd4a62f9d68d478263b1279836a7c7ce0eb75374434879f7b571`).
+  - `Ameli-Models/experiments/ameli-zero-1b-v01-s100` (`1JSTXsI6Mg9lDOkQZVn1j942AAOFag3Sy`): `model.safetensors` (`1j8CWlPsYCjDG5RgT2L-2zneSCppKPcjl`, `1,988,356,600 B`, `sha256: 69161e7e977311d537d1fadccde38ce962891a4d8909a80b27f9e551dd285652`), `state.safetensors` (`1a8iG25tsIT68dl_syqeuuOynG_wLkEcH`, `5,682,220,080 B`, `sha256: 7b6ae8fb6a820a637def61436166e257dc25439609540eccc62f0e247c98cf3f`), `config.json` (`1V1ftQY2j-b94HAmBWvkhui3sx8gezWuE`), `trainer_state.json` (`1ZNkDSnOBYpKdLYxuV1XUi40HTaI5ZIZL`), `ameli_zero_1b_cuda_report.json` (`1dS7X9XLxNhII7rvmwNu_KqNqQBjBlwyT`), `zero1b.log` (`1VYEboyxkHjme1skQqncJIi4UuT9g_Qlr`).
+  - Local report: [reports/ameli_zero_1b_s100_report.json](../reports/ameli_zero_1b_s100_report.json).
+
+### Vectorized `Ameli-Zero-3B-A0.8B` Trainers (`4d4a2e4`)
+- `src/train_ameli_zero_3b_moe_cuda.py`: zero-sync capacity-padded `torch.bmm` MoE dispatch (eliminates `counts.tolist()` + 768 sequential Python `F.linear` launches), batched `torch.bmm` Newton-Schulz-5 (`NS_BATCH_SIZE=64`, chunked in-place master updates), `torch.compile`, `CE_CHUNK_TOKENS=1024`, auto `--int8-muon-m` for 40 GB GPUs (`A100-40GB` GPU-resident), live JSON report, and auto `hf_ckpt` export (`export_qwen3_moe_hf.py`). Full PyTorch parity test embedded in `--cpu-self-test`.
+- `src/train_ameli_zero_3b_moe_tpu.py`: generalized for single-chip Colab `V6E1` (`918 TFLOPS BF16`, `32 GB HBM`) via `low_mem_single_chip` (`bf16` 4D expert grads + `int8` blockwise expert Muon momentum) and `donate_argnums=(0, 1, 2, 3, 4)` to avoid XLA state doubling in HBM; retains full `state.safetensors` parity with Kaggle `v5e-8`.
+- Colab rebalance status (`12:14Z`): `L4` cleanly unassigned after verified archive; all 5 GPU tiers (`H100/G4/A100_HM/A100/L4`) returned HTTP `503` and `V6E1` timed out / hit max retries even with `COLAB_CLI_REQUEST_TIMEOUT=360` (`829.12 CU` intact, `rate=0.0`). Gentle `20m` retry timer armed; Kaggle `v5e-8` `smolnikov/ameli-zero-3b-moe-s1-tpu` stays `QUEUED`.
