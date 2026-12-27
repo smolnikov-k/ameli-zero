@@ -330,6 +330,7 @@ class StreamingTokenProducer:
         seed: int = 20261227,
         phase: str = "pretrain",
         seq_len: int = SEQ_LEN,
+        start_chunk_id: int = 0,
     ):
         self.tok = tok
         self.cache_dir = cache_dir
@@ -337,10 +338,11 @@ class StreamingTokenProducer:
         self.seed = seed
         self.phase = phase
         self.seq_len = int(seq_len)
+        self.chunk_id = int(start_chunk_id)
         self.active_sources = self.SOURCES_ANNEAL if phase == "anneal" else self.SOURCES
-        self.cursors: dict[str, dict[str, int]] = cursors or {}
+        self.cursors: dict[str, dict[str, int]] = json.loads(json.dumps(cursors)) if cursors else {}
         self.catalog: dict[str, list[dict[str, Any]]] = {}
-        self.q: queue.Queue[tuple[Any, dict[str, dict[str, int]]]] = queue.Queue(maxsize=3)
+        self.q: queue.Queue[tuple[Any, dict[str, dict[str, int]], int, str]] = queue.Queue(maxsize=3)
         self.stop_evt = threading.Event()
         self.err: Exception | None = None
         self.thread: threading.Thread | None = None
@@ -368,18 +370,34 @@ class StreamingTokenProducer:
         if alias not in self.catalog:
             self.catalog[alias] = hf_list_parquets(repo, subdir)
         files = self.catalog[alias]
-        cur = self.cursors.setdefault(alias, {"shard_idx": 0, "rg_idx": 0, "row_off": 0, "epochs": 0})
+        # For multi-shard sources with validation holdout on shard 0, exclude shard 0 permanently.
+        min_shard = 1 if (skip0 > 0 and len(files) > 1) else 0
+        cur = self.cursors.setdefault(alias, {"shard_idx": min_shard, "rg_idx": 0, "row_off": 0, "epochs": 0, "skipped_valid": 0})
+        cur.setdefault("skipped_valid", 0)
+        if cur["shard_idx"] < min_shard or cur["shard_idx"] >= len(files):
+            cur["shard_idx"] = min_shard
+            cur["rg_idx"] = 0
+            cur["row_off"] = 0
+            cur["skipped_valid"] = 0
         chunks = []
         total = 0
 
         while total < target_tokens and not self.stop_evt.is_set():
-            s_idx = cur["shard_idx"] % len(files)
+            s_idx = cur["shard_idx"]
+            if s_idx < min_shard:
+                s_idx = min_shard
+                cur["shard_idx"] = min_shard
+                cur["rg_idx"] = 0
+                cur["row_off"] = 0
+                cur["skipped_valid"] = 0
             item = files[s_idx]
             ext = ".jsonl" if item["path"].endswith(".jsonl") else ".parquet"
             dest = self.cache_dir / f"{alias}__{s_idx}{ext}"
             download_shard(repo, item["path"], dest, item.get("size"))
             if ext == ".jsonl":
-                texts_all = []
+                if s_idx == 0 and cur["rg_idx"] == 0 and cur["row_off"] == 0:
+                    cur["skipped_valid"] = 0
+                raw_lines = []
                 with dest.open("r", encoding="utf-8", errors="ignore") as fh:
                     for ln in fh:
                         if not ln.strip():
@@ -389,16 +407,20 @@ class StreamingTokenProducer:
                         except Exception:
                             continue
                         tv = o.get("text") or o.get("content")
-                        if tv and isinstance(tv, str) and len(tv) >= 20:
-                            texts_all.append(tv)
-                start_row = cur["row_off"]
-                if s_idx == 0 and cur["rg_idx"] == 0 and cur["epochs"] == 0 and start_row < skip0:
-                    start_row = skip0
+                        raw_lines.append(tv if isinstance(tv, str) else "")
                 batch = []
-                i = start_row
-                while i < len(texts_all) and total < target_tokens:
-                    batch.append(texts_all[i])
+                i = cur["row_off"]
+                while i < len(raw_lines) and total < target_tokens:
+                    t = raw_lines[i]
                     i += 1
+                    if not t or not t.strip():
+                        continue
+                    if s_idx == 0 and skip0 > 0 and cur["skipped_valid"] < skip0:
+                        cur["skipped_valid"] += 1
+                        continue
+                    if len(t) < 20:
+                        continue
+                    batch.append(t)
                     if len(batch) >= 2048:
                         encs = self.tok.encode_batch(batch)
                         buf = []
@@ -418,34 +440,39 @@ class StreamingTokenProducer:
                     arr = np.asarray(buf, dtype=np.uint16)
                     chunks.append(arr)
                     total += arr.size
-                if i < len(texts_all):
+                if i < len(raw_lines):
                     cur["row_off"] = i
                     continue
                 cur["shard_idx"] += 1
                 if cur["shard_idx"] >= len(files):
-                    cur["shard_idx"] = 0
+                    cur["shard_idx"] = min_shard
                     cur["epochs"] += 1
                 cur["rg_idx"] = 0
                 cur["row_off"] = 0
+                cur["skipped_valid"] = 0
                 if dest.exists() and len(files) > 1:
                     dest.unlink()
                 continue
             pf = pq.ParquetFile(dest)
             cols = pf.schema_arrow.names
             tcol = "text" if "text" in cols else ("content" if "content" in cols else cols[0])
+            if s_idx == 0 and cur["rg_idx"] == 0 and cur["row_off"] == 0:
+                cur["skipped_valid"] = 0
 
             while cur["rg_idx"] < pf.num_row_groups and total < target_tokens:
                 tbl = pf.read_row_group(cur["rg_idx"], columns=[tcol])
                 texts = tbl.column(0).to_pylist()
-                start_row = cur["row_off"]
-                if s_idx == 0 and cur["rg_idx"] == 0 and cur["epochs"] == 0 and start_row < skip0:
-                    start_row = skip0
                 batch: list[str] = []
-                i = start_row
+                i = cur["row_off"]
                 while i < len(texts) and total < target_tokens:
                     t = texts[i]
                     i += 1
-                    if not t or not isinstance(t, str) or len(t) < 20:
+                    if not isinstance(t, str) or not t.strip():
+                        continue
+                    if s_idx == 0 and skip0 > 0 and cur["skipped_valid"] < skip0:
+                        cur["skipped_valid"] += 1
+                        continue
+                    if len(t) < 20:
                         continue
                     batch.append(t)
                     if len(batch) >= 2048:
@@ -476,10 +503,11 @@ class StreamingTokenProducer:
             if cur["rg_idx"] >= pf.num_row_groups:
                 cur["shard_idx"] += 1
                 if cur["shard_idx"] >= len(files):
-                    cur["shard_idx"] = 0
+                    cur["shard_idx"] = min_shard
                     cur["epochs"] += 1
                 cur["rg_idx"] = 0
                 cur["row_off"] = 0
+                cur["skipped_valid"] = 0
                 # Delete finished shard to keep /tmp tidy.
                 try:
                     if dest.exists() and len(files) > 1:
@@ -496,24 +524,25 @@ class StreamingTokenProducer:
     def _run(self) -> None:
         import numpy as np
 
-        chunk_id = 0
         try:
             while not self.stop_evt.is_set():
                 t_c = time.time()
+                cid = self.chunk_id
+                start_cursors = json.loads(json.dumps(self.cursors))
                 parts = []
                 for alias, repo, subdir, weight, skip0 in self.active_sources:
                     tgt = int(self.chunk_tokens * weight)
                     seqs = self._read_source_tokens(alias, repo, subdir, skip0, tgt)
                     parts.append(seqs)
                 all_seqs = np.concatenate(parts, axis=0)
-                rng = np.random.default_rng(self.seed + chunk_id)
+                rng = np.random.default_rng(self.seed + cid)
                 all_seqs = all_seqs[rng.permutation(all_seqs.shape[0])]
-                snap_cursors = json.loads(json.dumps(self.cursors))
-                log(f"STREAM chunk={chunk_id} ready: {all_seqs.shape[0]} seqs ({all_seqs.size / 1e6:.1f}M tok) in {time.time() - t_c:.1f}s")
-                chunk_id += 1
+                chunk_sha = hashlib.sha256(all_seqs.tobytes()).hexdigest()
+                log(f"STREAM chunk={cid} ready: {all_seqs.shape[0]} seqs ({all_seqs.size / 1e6:.1f}M tok) sha={chunk_sha[:12]} in {time.time() - t_c:.1f}s")
+                self.chunk_id += 1
                 while not self.stop_evt.is_set():
                     try:
-                        self.q.put((all_seqs, snap_cursors), timeout=2.0)
+                        self.q.put((all_seqs, start_cursors, cid, chunk_sha), timeout=2.0)
                         break
                     except queue.Full:
                         continue
@@ -1015,13 +1044,15 @@ def main() -> None:
         start_step = 0
         tokens_seen = 0
         cursors: dict[str, Any] = {}
+        resume_stream_state: dict[str, Any] | None = None
         if args.resume_dir and (Path(args.resume_dir) / "state.safetensors").exists():
             rd = Path(args.resume_dir)
             log(f"Resuming from {rd}...")
             meta = json.loads((rd / "trainer_state.json").read_text(encoding="utf-8"))
             start_step = int(meta["step"])
             tokens_seen = int(meta["tokens_seen"])
-            cursors = meta.get("data_cursors", {})
+            resume_stream_state = meta.get("stream_state")
+            cursors = (resume_stream_state or {}).get("chunk_start_cursors") or meta.get("data_cursors", {})
             st = load_safetensors_raw(rd / "state.safetensors")
             eb_cpu = jnp.asarray(st["e_bias"], dtype=jnp.float32)
             new_leaves = []
@@ -1171,7 +1202,9 @@ def main() -> None:
             return 0.1 + 0.9 * 0.5 * (1.0 + math.cos(math.pi * prog)), 0.0
         return 1.0, E_BIAS_GAMMA
 
-    def save_resume(step_i: int, tok_seen: int, cur_snap: dict[str, Any]) -> None:
+    src_sha256 = hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
+
+    def save_resume(step_i: int, tok_seen: int, stream_st: dict[str, Any]) -> None:
         out_dir = Path(args.work_dir) / "resume_state"
         out_dir.mkdir(parents=True, exist_ok=True)
         ph = jax.device_get(params)
@@ -1192,16 +1225,22 @@ def main() -> None:
             else:
                 tensors[f"am.{ps}"] = (amh[ps], "F32")
                 tensors[f"av.{ps}"] = (avh[ps], "F32")
+        free_b = shutil.disk_usage(out_dir).free
+        est_b = sum(int(np.asarray(a).nbytes) for a, _ in tensors.values())
+        if free_b < 2 * est_b:
+            log(f"WARN low disk for atomic checkpoint: free={free_b / 1e9:.2f}GB < 2x est={est_b / 1e9:.2f}GB")
         sz = save_safetensors(out_dir / "state.safetensors", tensors, metadata={"format": "ameli_zero_moe_int8_v1"})
         st_meta = {
             "project": "Ameli-Zero-3B-A0.8B",
+            "source_sha256": src_sha256,
             "phase": args.phase,
             "seq_len": seq_len,
             "rope_theta": rope_theta,
             "step": step_i,
             "tokens_seen": tok_seen,
             "config": run_cfg,
-            "data_cursors": cur_snap,
+            "data_cursors": stream_st["chunk_start_cursors"],
+            "stream_state": stream_st,
             "state_bytes": sz,
         }
         (out_dir / "trainer_state.json").write_text(json.dumps(st_meta, indent=2), encoding="utf-8")
@@ -1222,12 +1261,52 @@ def main() -> None:
         log(f"EVAL step={step_i}: " + " | ".join(f"{d}={v['loss']:.4f}" for d, v in res.items()))
         return res
 
-    producer = StreamingTokenProducer(tok, Path(args.cache_dir), chunk_tokens=args.chunk_tokens, cursors=cursors, phase=args.phase, seq_len=seq_len)
+    start_chunk_id = int((resume_stream_state or {}).get("chunk_id", 0))
+    stream_seed = int((resume_stream_state or {}).get("seed", 20261227))
+    producer = StreamingTokenProducer(
+        tok,
+        Path(args.cache_dir),
+        chunk_tokens=args.chunk_tokens,
+        cursors=cursors,
+        seed=stream_seed,
+        phase=args.phase,
+        seq_len=seq_len,
+        start_chunk_id=start_chunk_id,
+    )
     producer.start()
 
     cur_seqs = None
     cur_pos = 0
-    cur_cursors = cursors
+    cur_chunk_start_cursors = cursors
+    cur_chunk_id = start_chunk_id
+    cur_chunk_sha = ""
+    if resume_stream_state and (
+        resume_stream_state.get("phase", "pretrain") == args.phase
+        and int(resume_stream_state.get("seq_len", seq_len)) == seq_len
+        and int(resume_stream_state.get("chunk_tokens", args.chunk_tokens)) == args.chunk_tokens
+        and resume_stream_state.get("chunk_sha256")
+    ):
+        log(f"Restoring exact stream chunk_id={start_chunk_id} seq_offset={resume_stream_state['seq_offset']}...")
+        cur_seqs, cur_chunk_start_cursors, cur_chunk_id, cur_chunk_sha = producer.next_chunk()
+        if cur_chunk_sha != resume_stream_state["chunk_sha256"]:
+            raise ValueError(
+                f"Stream resume chunk hash mismatch chunk_id={cur_chunk_id}: "
+                f"got {cur_chunk_sha} != expected {resume_stream_state['chunk_sha256']}"
+            )
+        cur_pos = int(resume_stream_state["seq_offset"])
+
+    def cur_stream_state() -> dict[str, Any]:
+        return {
+            "chunk_id": cur_chunk_id,
+            "seq_offset": cur_pos,
+            "chunk_sha256": cur_chunk_sha,
+            "chunk_start_cursors": cur_chunk_start_cursors,
+            "seed": stream_seed,
+            "phase": args.phase,
+            "seq_len": seq_len,
+            "chunk_tokens": args.chunk_tokens,
+        }
+
     eval_hist: dict[str, Any] = {}
     step_times: list[float] = []
     cur_step = start_step
@@ -1244,6 +1323,7 @@ def main() -> None:
             "backend": f"jax_tpu_{n_devs}",
             "device_kind": dev_kind,
             "low_mem_single_chip": low_mem_single_chip,
+            "source_sha256": src_sha256,
             "backbone_params": backbone_n,
             "mtp_params": mtp_n,
             "step": cur_step,
@@ -1261,11 +1341,11 @@ def main() -> None:
         for step in range(start_step + 1, args.max_steps + 1):
             if time.time() >= deadline:
                 log(f"Reached wall-clock budget {args.max_hours}h at step={step - 1}; checkpointing cleanly.")
-                save_resume(step - 1, tokens_seen, cur_cursors)
+                save_resume(step - 1, tokens_seen, cur_stream_state())
                 write_report()
                 break
             if cur_seqs is None or cur_pos + args.global_batch_seqs > cur_seqs.shape[0]:
-                cur_seqs, cur_cursors = producer.next_chunk()
+                cur_seqs, cur_chunk_start_cursors, cur_chunk_id, cur_chunk_sha = producer.next_chunk()
                 cur_pos = 0
 
             b_np = cur_seqs[cur_pos : cur_pos + args.global_batch_seqs].astype(np.int32)
@@ -1302,10 +1382,10 @@ def main() -> None:
                 eval_hist[str(step)] = eval_all(step)
                 write_report()
             if step % args.save_every == 0:
-                save_resume(step, tokens_seen, cur_cursors)
+                save_resume(step, tokens_seen, cur_stream_state())
                 write_report()
         else:
-            save_resume(args.max_steps, tokens_seen, cur_cursors)
+            save_resume(args.max_steps, tokens_seen, cur_stream_state())
             write_report()
     finally:
         producer.stop()
