@@ -353,6 +353,82 @@ def run_full_eval(model, tok, val_timers_path: Path, cal_prompts_path: Path | No
     return res
 
 
+def _row_logits_keep(model, inp_r: torch.Tensor, msk_r: torch.Tensor, keep_n: int) -> torch.Tensor:
+    """Compute only the last `keep_n` logits when supported, saving huge vocab-projection VRAM."""
+    try:
+        out = model(input_ids=inp_r, attention_mask=msk_r, logits_to_keep=keep_n)
+        lg = out.logits
+        if lg.shape[1] > keep_n:
+            lg = lg[:, -keep_n:, :]
+        return lg
+    except TypeError:
+        return model(input_ids=inp_r, attention_mask=msk_r).logits[:, -keep_n:, :]
+
+
+def paired_pair_backward(
+    model,
+    inp: torch.Tensor,
+    msk: torch.Tensor,
+    lbl: torch.Tensor,
+    weight: float,
+    beta: float,
+    gamma: float,
+    grad_accum_pairs: int,
+    dev: torch.device,
+) -> tuple[float, dict[str, torch.Tensor]]:
+    """Exact row-wise chain-rule backward for a 4-row (A,yA),(A,yB),(B,yA),(B,yB) group.
+
+    Avoids materializing [4, L, V] logits in VRAM simultaneously. Only 1 unpadded row and its
+    completion-only logits [1, n_comp+1, V] live on device at a time.
+    """
+    row_meta: list[tuple[torch.Tensor, torch.Tensor, torch.Tensor, int]] = []
+    s_vals: list[torch.Tensor] = []
+
+    with torch.no_grad():
+        for r in range(4):
+            sl = int(msk[r].sum().item())
+            nz = (lbl[r, :sl] != -100).nonzero(as_tuple=False)
+            if nz.numel() == 0:
+                raise ValueError(f"Row {r} has zero scored completion tokens")
+            pl = int(nz[0].item())
+            assert pl >= 1, f"Row {r} missing prompt prefix before completion"
+            keep_n = (sl - pl) + 1
+            inp_r = inp[r : r + 1, :sl].to(dev)
+            msk_r = msk[r : r + 1, :sl].to(dev)
+            tgt_r = lbl[r : r + 1, pl:sl].to(dev)
+            lg = _row_logits_keep(model, inp_r, msk_r, keep_n)
+            v = lg.shape[-1]
+            sr = -F.cross_entropy(lg[:, :-1, :].reshape(-1, v).float(), tgt_r.reshape(-1), reduction="mean")
+            if not torch.isfinite(sr):
+                raise RuntimeError(f"Non-finite no_grad score on row {r}: {sr}")
+            s_vals.append(sr.detach().float())
+            row_meta.append((inp_r, msk_r, tgt_r, keep_n))
+            del lg
+
+    s_det = torch.stack(s_vals).reshape(1, 2, 2).detach().requires_grad_(True)
+    loss_val, stats = paired_loss(s_det, weight=weight, beta=beta, gamma=gamma)
+    if not torch.isfinite(loss_val):
+        raise RuntimeError(f"Non-finite paired loss: {loss_val}")
+    loss_val.backward()
+    ds = s_det.grad.reshape(4).detach()
+
+    scale_inv = 1.0 / float(grad_accum_pairs)
+    for r in range(4):
+        d_r = float(ds[r].item())
+        if d_r == 0.0:
+            continue
+        inp_r, msk_r, tgt_r, keep_n = row_meta[r]
+        lg = _row_logits_keep(model, inp_r, msk_r, keep_n)
+        v = lg.shape[-1]
+        sr_grad = -F.cross_entropy(lg[:, :-1, :].reshape(-1, v).float(), tgt_r.reshape(-1), reduction="mean")
+        if not torch.isfinite(sr_grad):
+            raise RuntimeError(f"Non-finite grad score on row {r}: {sr_grad}")
+        (sr_grad * (ds[r].to(sr_grad.dtype) * scale_inv)).backward()
+        del lg, sr_grad
+
+    return float(loss_val.item()), stats
+
+
 def run_cpu_self_test() -> None:
     set_seed(20261227)
 
@@ -399,6 +475,24 @@ def run_cpu_self_test() -> None:
     grad_diff = float((g1 - g0).abs().max().item())
     assert grad_diff > 1e-6, f"Expected ranking term gradient diff > 0, got {grad_diff}"
 
+    # Equivalence test: row-wise chain-rule paired_pair_backward vs naive 4-row answer_scores + paired_loss
+    eq_diffs = {}
+    for w_tag, w_val in [("w0", 0.0), ("w01", 0.1)]:
+        # Reference naive 4-row grads across ALL params
+        model.zero_grad()
+        out_ref = model(inp, msk).logits
+        s_ref = answer_scores(out_ref, lbl)
+        l_ref, _ = paired_loss(s_ref, weight=w_val, beta=2.0, gamma=0.2)
+        (l_ref / 4.0).backward()
+        ref_grads = {n: p.grad.clone() for n, p in model.named_parameters() if p.grad is not None}
+
+        model.zero_grad()
+        l_rw, _ = paired_pair_backward(model, inp, msk, lbl, weight=w_val, beta=2.0, gamma=0.2, grad_accum_pairs=4, dev=torch.device("cpu"))
+        max_d = max(float((p.grad - ref_grads[n]).abs().max().item()) for n, p in model.named_parameters() if n in ref_grads)
+        eq_diffs[w_tag] = max_d
+        assert abs(l_rw - float(l_ref.item())) < 1e-5, f"Loss mismatch {w_tag}: {l_rw} vs {l_ref.item()}"
+        assert max_d < 1e-5, f"Row-wise grad mismatch {w_tag}: {max_d}"
+
     # Verify unseen timers scorer logic
     sample_val = [{
         "pair_id": "t_0_ru", "family_id": "t_0", "cue": "prohibition", "lang": "ru",
@@ -415,6 +509,7 @@ def run_cpu_self_test() -> None:
         "loss_w0": round(float(loss0.item()), 5),
         "loss_w01": round(float(loss1.item()), 5),
         "grad_diff_w01_vs_w0": round(grad_diff, 6),
+        "rowwise_eq_max_diff": eq_diffs,
         "both_preferred": float(stats1["both_preferred"].item()),
     }, indent=2))
 
@@ -442,7 +537,10 @@ def main() -> int:
     ap.add_argument("--lr", type=float, default=1e-4)
     ap.add_argument("--lora-r", type=int, default=16)
     ap.add_argument("--lora-alpha", type=int, default=32)
+    ap.add_argument("--lora-dropout", type=float, default=0.0)
     ap.add_argument("--max-len", type=int, default=768)
+    ap.add_argument("--max-pairs", type=int, default=0)
+    ap.add_argument("--skip-eval", action="store_true")
     ap.add_argument("--seed", type=int, default=20261227)
     args = ap.parse_args()
 
@@ -497,7 +595,7 @@ def main() -> int:
     lora_cfg = LoraConfig(
         r=args.lora_r,
         lora_alpha=args.lora_alpha,
-        lora_dropout=0.05,
+        lora_dropout=args.lora_dropout,
         bias="none",
         task_type="CAUSAL_LM",
         target_modules=["q_proj", "k_proj", "v_proj", "o_proj", "gate_proj", "up_proj", "down_proj"],
@@ -514,6 +612,8 @@ def main() -> int:
         return tok.encode(s, add_special_tokens=False)
 
     raw_pairs = load_jsonl(args.train_pairs)
+    if args.max_pairs and args.max_pairs > 0:
+        raw_pairs = raw_pairs[: args.max_pairs]
     batches = []
     dropped = 0
     for row in raw_pairs:
@@ -565,13 +665,11 @@ def main() -> int:
 
         for idx, bi in enumerate(order):
             pid, inp, msk, lbl, scored = batches[bi]
-            inp_d, msk_d, lbl_d = inp.to(dev), msk.to(dev), lbl.to(dev)
-            logits = model(input_ids=inp_d, attention_mask=msk_d).logits
-            sc = answer_scores(logits, lbl_d)
-            loss, stats = paired_loss(sc, weight=args.weight, beta=args.beta, gamma=args.gamma)
-            if not torch.isfinite(loss):
-                raise RuntimeError(f"Non-finite loss at ep={ep} pair={pid}: {loss}")
-            (loss / float(args.grad_accum_pairs)).backward()
+            _loss_val, stats = paired_pair_backward(
+                model, inp, msk, lbl,
+                weight=args.weight, beta=args.beta, gamma=args.gamma,
+                grad_accum_pairs=args.grad_accum_pairs, dev=dev,
+            )
             total_toks += int(msk.sum().item())
             total_scored += scored
             ep_sft += float(stats["sft"].item())
@@ -589,11 +687,14 @@ def main() -> int:
                 opt.step()
                 opt.zero_grad(set_to_none=True)
                 global_step += 1
-                if global_step % 40 == 0 or global_step == total_steps:
+                if global_step % 20 == 0 or global_step == total_steps:
+                    pairs_done = ep * len(batches) + idx + 1
+                    sec_per_pair = (time.time() - t0) / float(max(1, pairs_done))
                     log(
                         f"[{args.tag}] ep={ep+1}/{args.epochs} step={global_step}/{total_steps} "
                         f"lr={lr_now:.2e} sft={ep_sft/micro_count:.4f} rank={ep_rank/micro_count:.4f} "
-                        f"both={ep_both/micro_count:.3f} min_gap={ep_mgap/micro_count:.3f}"
+                        f"both={ep_both/micro_count:.3f} min_gap={ep_mgap/micro_count:.3f} "
+                        f"sec/pair={sec_per_pair:.3f}"
                     )
 
         ep_rec = {
@@ -608,6 +709,8 @@ def main() -> int:
 
     train_s = round(time.time() - t0, 2)
     peak_gib = round(torch.cuda.max_memory_allocated() / (1024 ** 3), 2) if torch.cuda.is_available() else 0.0
+    total_pairs_seen = len(batches) * args.epochs
+    sec_per_pair_final = round(train_s / float(max(1, total_pairs_seen)), 3)
 
     args.out_dir.mkdir(parents=True, exist_ok=True)
     ad_dir = args.out_dir / f"{args.tag}_adapter"
@@ -616,8 +719,10 @@ def main() -> int:
     log(f"[{args.tag}] Saved LoRA adapter -> {ad_dir}")
 
     # Free-generation eval on unseen timers + frozen Calendar pilot
-    model.config.use_cache = True
-    eval_res = run_full_eval(model, tok, args.val_timers, args.cal_prompts, args.cal_score_py, args.out_dir, args.tag)
+    eval_res: dict[str, Any] = {}
+    if not args.skip_eval:
+        model.config.use_cache = True
+        eval_res = run_full_eval(model, tok, args.val_timers, args.cal_prompts, args.cal_score_py, args.out_dir, args.tag)
     metrics = {
         "tag": args.tag,
         "weight": args.weight,
@@ -626,6 +731,7 @@ def main() -> int:
         "epochs": args.epochs,
         "grad_accum_pairs": args.grad_accum_pairs,
         "lr": args.lr,
+        "lora_dropout": args.lora_dropout,
         "seed": args.seed,
         "load_in_4bit": args.load_in_4bit,
         "train_pairs_kept": len(batches),
@@ -634,12 +740,13 @@ def main() -> int:
         "total_tokens": total_toks,
         "scored_tokens": total_scored,
         "train_elapsed_s": train_s,
+        "sec_per_pair": sec_per_pair_final,
         "peak_vram_gib": peak_gib,
         "epoch_history": hist,
         "eval": eval_res,
     }
     (args.out_dir / f"{args.tag}_metrics.json").write_text(json.dumps(metrics, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-    log(f"[{args.tag}] DONE train_s={train_s} peak_gib={peak_gib}")
+    log(f"[{args.tag}] DONE train_s={train_s} sec/pair={sec_per_pair_final} peak_gib={peak_gib}")
     return 0
 
 
