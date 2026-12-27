@@ -117,3 +117,41 @@ Before burning the `829.12 CU` Colab budget, `%94` (`cc:35`, Astra 6.3, `HO-1012
    - **Fix:** `StreamingTokenProducer` now snapshots `chunk_start_cursors` *before* reading, emits `(all_seqs, start_cursors, chunk_id, chunk_sha256)`, and `trainer_state.json` persists `stream_state` (`chunk_id`, `seq_offset`, `chunk_sha256`, `chunk_start_cursors`, `seed`, `phase`, `seq_len`, `chunk_tokens`), `grad_accum_recipe: "scaled_backward_once_v2"`, and `source_sha256`, plus disk `< 2x state` free-space warning before atomic rename. Resume verifies `chunk_sha256` and fails loudly on mismatch. CUDA default `--eval-seqs` aligned to `64` (multiple of `microbatch`).
 4. **Queued Kaggle v1 Caveat:** `smolnikov/ameli-zero-3b-moe-s1-tpu` (`QUEUED`, packaged hash `ec9db567c31d`, `200M` chunk, `64x4096x20000 = 5.243B` tok) predates these fixes. Keep it in mind: do NOT publish numbers from it without sealed-split re-eval and source-digest attribution, and deploy the fixed trainer on the next Colab/Kaggle run.
 5. **Regression verification:** Added [tests/test_loader_and_parity.py](../tests/test_loader_and_parity.py) - `ALL_LOADER_AND_GA_TESTS_PASS: true` across all 3 trainers (`single_ep0/ep1=[4,5,6]`, `multi_shards_accessed=["s1.parquet","s2.parquet"]`, `resume_chunk_sha="675c1a7b3408"`, `resume_next2_exact=true`, zero `inv_ga` inside CUDA `optimizer_step`).
+
+---
+
+## Entry #005 - 2026-12-27 20:20 MSK - Track 1 Action Pilot (`W44c` vs `Ameli-4B v1.0.1-soup`) & Live-CUDA Parity (`4d4a2e4` Kaggle + `bd06f96` Colab T4)
+
+### 1. Live-CUDA Parity Verification
+- **Kaggle `2x T4` (`0 CU`) `smolnikov/ameli-zero-3b-cuda-parity-smoke` (`COMPLETE`, archived `/root/runs/kaggle-ameli-zero-parity-20261227/`):**
+  - *Commit attribution:* verified downloaded script SHA-256 `4bac126b1bc87bca3e3a2c59141d6efde79d9f0699c243cb0ffe2c75713a3d09`, which is pre-fix **`4d4a2e4`** (NOT `bd06f96` `1a4ff7d3...`).
+  - `Tesla T4`, `torch 2.11.0+cu130`, `ALL_CUDA_PARITY_CHECKS_PASS`: `moe_cap=512`, `moe_fwd_max_diff=0.00390625`, `moe_bwd_wr_max_diff=2.384e-07`, `moe_compile_sec=6.44`, `moe_layer_bwd_avg_ms=137.8`, `ns5_64x_batched_ms=517.96` vs serial `601.65` (`1.16x`), `peak_vram_gib=1.8`, all 3 self-tests PASS.
+- **Colab `T4` (`bd06f96` live-CUDA check, `/root/runs/ameli-action-pilot-20261227/pilot_out/bd06f96_cuda_t4_parity.json`):**
+  - Exact deployed SHA-256: `3b_cuda=1a4ff7d3...`, `1b_cuda=d7ea1aca...`, `Tesla T4`, `torch 2.14.1+cu130`, `7.55s`, **`ALL_BD06F96_CUDA_PARITY_PASS: true`**.
+  - All 4 self-tests PASS (`3b_cuda ga_diff=1.19e-07`, `1b_cuda ga_diff=1.64e-07`, `export_hf max_bf16_err=0.00758`, `eval_base` 10 probes).
+  - Forced overflow routing (`T=4096, E=32, K=6, cap=960, H=4`, `kept=19,413/24,576`, `dropped=5,163`, `expert0_load=0.166667`, `lost_gate_mass=791.8811`): **`max_abs_diff=3.26e-09`**, **`positions_diff_gt_1e4=0`**.
+  - Batched `NS5` vs serial on CUDA: **`max_abs_diff=0.0`**, `finite=true`.
+
+### 2. Track 1 Rapid Proof: `W44c Ameli-Tatar-4B` vs True Parent `Ameli-4B v1.0.1-soup` (120 Paired Synthetic Prompts)
+- **Setup & Provenance (`/root/runs/ameli-action-pilot-20261227/`):**
+  - Ran on Colab `T4` (`0.48 CU` total incl. setup + `bd06f96` CUDA parity; VM unassigned immediately after, `828.64 CU` left, `rate=0.0`).
+  - Engine: `llama.cpp` `1.2.0-dev` (`build 13733`, commit `fa786e7e9`, CUDA 12.8 prebuilt), flags identical across all 4 models: `-ngl 99 -c 4096 -np 1 -fa on --reasoning off`, `temp=0`, `max_tokens=80`, `timeout=90`, 1 untimed warm-up per model.
+  - Pre-flight note: `default` emitted short `reasoning_content` and differed on sample `7d134aee721b7` (`14:00` vs `14:30`); `--reasoning off` and `--reasoning-budget 0` both returned clean single JSON with `finish_reason=stop` and zero `<think>` tags. Selected `--reasoning off` identically for all 4 models.
+  - Frozen pilot input: `prompts.jsonl` SHA-256 `d0479daca3e0dea67e3c96ae334baa2ef6de088d704486ae5a38f844274fc0ef`, `keys.json` `200339fc9e3f...` (read-only copy from `/root/runs/ameli-zero-research-20261227/pilot/`).
+  - Exact pinned GGUFs (all 4 SHA-256 verified against HF official `sha256sums.txt`; note `Ameli-4B-GGUF` `main` is now `v1.1`, so true parent `v1.0.1-soup` was pinned at `29f6a76020f8`):
+    - `w44c_q80`: `smolnikov/Ameli-Tatar-4B-GGUF@7566768f0160` (`048c72cd...`)
+    - `w44c_q4km`: `smolnikov/Ameli-Tatar-4B-GGUF@7566768f0160` (`49b9d5ad...`)
+    - `ameli4b_v101_q80`: `smolnikov/Ameli-4B-GGUF@29f6a76020f8` (`d1986b2b...`)
+    - `ameli4b_v101_q4km`: `smolnikov/Ameli-4B-GGUF@29f6a76020f8` (`77778213...`)
+
+| Model | `cases` (120) | `ru / tt / mix` (40 ea) | `both_sides` `ru / tt / mix` (20 ea) | `all_lang` (40) | `all_six` (20) | `forbidden_move` (30) | `invalid_blocked` | `wrong_changes` | `invalid` |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| `ameli4b_v101_q4km` (parent) | **`67/120`** | `30 / 15 / 22` | `11 / 2 / 7` | `10/40` | `1/20` | `13/30` | `0` | `22` | `0` |
+| `ameli4b_v101_q80` (parent) | `65/120` | `27 / 14 / 24` | `11 / 2 / 8` | `11/40` | `1/20` | `13/30` | `1` | `24` | `5` |
+| `w44c_q4km` (`Ameli-Tatar-4B`) | `63/120` | `30 / 14 / 19` | `11 / 2 / 5` | `10/40` | `1/20` | `15/30` | `0` | `25` | `0` |
+| `w44c_q80` (`Ameli-Tatar-4B`) | `62/120` | `26 / 15 / 21` | `11 / 2 / 7` | `9/40` | `1/20` | `15/30` | `1` | `24` | `6` |
+
+- **Intent breakdown (`move / ask / keep`):** `v101_q4km` `57/90, 4/12, 6/18`; `v101_q80` `55/90, 5/12, 5/18`; `w44c_q4km` `56/90, 3/12, 4/18`; `w44c_q80` `53/90, 4/12, 5/18`.
+- **Paired `compare.py` (`all_six`):** `delta=0.0 pp`, `tied=20/20`, `95% bootstrap=[0.0, 0.0]`, exact McNemar `p=1.0` across all pairwise comparisons (`v101_q80 vs w44c_q80`, `v101_q4km vs w44c_q4km`, `w44c_q80 vs w44c_q4km`, `v101_q80 vs v101_q4km`).
+- **Format finding on `Q8_0`:** All `6/6` (`w44c_q80`) and `5/5` (`v101_q80`) invalid outputs had `timing status=ok` (zero truncation) and emitted JSON **arrays** `[...]` instead of a single JSON object `{...}` (e.g., `[{"op":"move","id":"29","time":"10:00"},{"op":"keep"}]`). Both `Q4_K_M` runs had `invalid=0`.
+- **Scientific takeaway & caveat:** Generic Tatar exam/translation SFT (`W44c`, despite `Agent-TT 38/40` and `TUMLU 62.52%`) did **not** improve paired minimal-difference action/negation robustness over its parent `Ameli-4B v1.0.1-soup` under `--reasoning off` (`tt both_sides=2/20` and `all_six=1/20` across all 4 models; `forbidden_move` `13/30 -> 15/30`). This strongly motivates matched SFT with paired hard negatives (`pair_loss.py`). **Caveat:** 20 synthetic related dev scenarios only; requires independent native Tatar review and sealed unseen scenarios before any publication claim.
