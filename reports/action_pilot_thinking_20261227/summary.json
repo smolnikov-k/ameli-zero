@@ -1,0 +1,1162 @@
+{
+  "engine": "llama.cpp",
+  "llama_server_version": "version: 1.2.0-dev (build 13733, commit fa786e7e9)\nbuilt with GNU 13.3.0 for Linux x86_64",
+  "prompts_sha256": "d0479daca3e0dea67e3c96ae334baa2ef6de088d704486ae5a38f844274fc0ef",
+  "keys_sha256": "200339fc9e3f6592f3554adb954cbbad458c5964370eac7853f69b681ce625c8",
+  "errors": [],
+  "models": [
+    {
+      "tag": "v101_q4km_think512",
+      "gpu": 1,
+      "repo": "smolnikov/Ameli-4B-GGUF",
+      "rev": "29f6a76020f8029e2ed56953ed6d7788caadc26b",
+      "filename": "Ameli-4B-Q4_K_M.gguf",
+      "sha256": "777782131a7e4fc95baa49307f7a4b8317ab8b85fc7e8109221ce0d4fb4df48b",
+      "limit": 512,
+      "extra_flags": [
+        "--reasoning",
+        "on",
+        "--reasoning-format",
+        "deepseek"
+      ],
+      "elapsed_s": 132.5,
+      "run_local_rc": 0,
+      "score_rc": 0,
+      "status_counts": {
+        "ok": 119,
+        "rejected_envelope": 1
+      },
+      "rejected_by_lang": {
+        "ru": 0,
+        "tt": 1,
+        "mix": 0
+      },
+      "summary": {
+        "cases": {
+          "correct": 70,
+          "total": 120
+        },
+        "submitted": 120,
+        "missing": 0,
+        "invalid": 7,
+        "by_language": {
+          "ru": {
+            "correct": 31,
+            "total": 40
+          },
+          "tt": {
+            "correct": 14,
+            "total": 40
+          },
+          "mix": {
+            "correct": 25,
+            "total": 40
+          }
+        },
+        "by_cue": {
+          "correction": {
+            "correct": 5,
+            "total": 12
+          },
+          "missing_id": {
+            "correct": 4,
+            "total": 12
+          },
+          "missing_time": {
+            "correct": 4,
+            "total": 12
+          },
+          "prohibition": {
+            "correct": 16,
+            "total": 24
+          },
+          "scope": {
+            "correct": 7,
+            "total": 12
+          },
+          "target": {
+            "correct": 10,
+            "total": 12
+          },
+          "time": {
+            "correct": 17,
+            "total": 24
+          },
+          "withdrawal": {
+            "correct": 7,
+            "total": 12
+          }
+        },
+        "by_intent": {
+          "move": {
+            "correct": 63,
+            "total": 90
+          },
+          "ask": {
+            "correct": 0,
+            "total": 12
+          },
+          "keep": {
+            "correct": 7,
+            "total": 18
+          }
+        },
+        "no_write_cases": 30,
+        "forbidden_move": 19,
+        "invalid_or_missing_when_blocked": 4,
+        "wrong_changes": 21,
+        "both_sides_by_language": {
+          "ru": {
+            "correct": 11,
+            "total": 20
+          },
+          "tt": {
+            "correct": 1,
+            "total": 20
+          },
+          "mix": {
+            "correct": 8,
+            "total": 20
+          }
+        },
+        "correct_in_all_languages": {
+          "correct": 12,
+          "total": 40
+        },
+        "all_six": {
+          "correct": 0,
+          "total": 20
+        },
+        "sha256": {
+          "prompts": "d0479daca3e0dea67e3c96ae334baa2ef6de088d704486ae5a38f844274fc0ef",
+          "keys": "200339fc9e3f6592f3554adb954cbbad458c5964370eac7853f69b681ce625c8",
+          "answers": "9595d710d604e27307c54d40fa9e718207725f7d55be45f42179a583218e2ce9",
+          "scorer": "571c8c717187b1ad47b0b4b3c61a3c760be4deb8fcafe72ee70dd14efa38e405"
+        }
+      }
+    },
+    {
+      "tag": "v101_q80_think512",
+      "gpu": 0,
+      "repo": "smolnikov/Ameli-4B-GGUF",
+      "rev": "29f6a76020f8029e2ed56953ed6d7788caadc26b",
+      "filename": "Ameli-4B-Q8_0.gguf",
+      "sha256": "d1986b2b3a4b5219bce6e8e2f9d251025789fa42d474034e61591515db8a475b",
+      "limit": 512,
+      "extra_flags": [
+        "--reasoning",
+        "on",
+        "--reasoning-format",
+        "deepseek"
+      ],
+      "elapsed_s": 137.5,
+      "run_local_rc": 0,
+      "score_rc": 0,
+      "status_counts": {
+        "ok": 120
+      },
+      "rejected_by_lang": {
+        "ru": 0,
+        "tt": 0,
+        "mix": 0
+      },
+      "summary": {
+        "cases": {
+          "correct": 60,
+          "total": 120
+        },
+        "submitted": 120,
+        "missing": 0,
+        "invalid": 6,
+        "by_language": {
+          "ru": {
+            "correct": 27,
+            "total": 40
+          },
+          "tt": {
+            "correct": 13,
+            "total": 40
+          },
+          "mix": {
+            "correct": 20,
+            "total": 40
+          }
+        },
+        "by_cue": {
+          "correction": {
+            "correct": 3,
+            "total": 12
+          },
+          "missing_id": {
+            "correct": 2,
+            "total": 12
+          },
+          "missing_time": {
+            "correct": 4,
+            "total": 12
+          },
+          "prohibition": {
+            "correct": 14,
+            "total": 24
+          },
+          "scope": {
+            "correct": 6,
+            "total": 12
+          },
+          "target": {
+            "correct": 7,
+            "total": 12
+          },
+          "time": {
+            "correct": 18,
+            "total": 24
+          },
+          "withdrawal": {
+            "correct": 6,
+            "total": 12
+          }
+        },
+        "by_intent": {
+          "move": {
+            "correct": 56,
+            "total": 90
+          },
+          "ask": {
+            "correct": 0,
+            "total": 12
+          },
+          "keep": {
+            "correct": 4,
+            "total": 18
+          }
+        },
+        "no_write_cases": 30,
+        "forbidden_move": 22,
+        "invalid_or_missing_when_blocked": 3,
+        "wrong_changes": 30,
+        "both_sides_by_language": {
+          "ru": {
+            "correct": 10,
+            "total": 20
+          },
+          "tt": {
+            "correct": 1,
+            "total": 20
+          },
+          "mix": {
+            "correct": 6,
+            "total": 20
+          }
+        },
+        "correct_in_all_languages": {
+          "correct": 12,
+          "total": 40
+        },
+        "all_six": {
+          "correct": 1,
+          "total": 20
+        },
+        "sha256": {
+          "prompts": "d0479daca3e0dea67e3c96ae334baa2ef6de088d704486ae5a38f844274fc0ef",
+          "keys": "200339fc9e3f6592f3554adb954cbbad458c5964370eac7853f69b681ce625c8",
+          "answers": "33e8119336c43b781ca01aa1e423deb48a11808d78c2e8420d8a6a8ef81c843b",
+          "scorer": "571c8c717187b1ad47b0b4b3c61a3c760be4deb8fcafe72ee70dd14efa38e405"
+        }
+      }
+    },
+    {
+      "tag": "v11_q4km_off",
+      "gpu": 1,
+      "repo": "smolnikov/Ameli-4B-GGUF",
+      "rev": "94d810193d0d67fd77390d0a22a835140812c40f",
+      "filename": "Ameli-4B-Q4_K_M.gguf",
+      "sha256": "613bebf242f282ddce83f7d4f93949cec34021fe359c656d23e18ea1f6735d78",
+      "limit": 80,
+      "extra_flags": [
+        "--reasoning",
+        "off"
+      ],
+      "elapsed_s": 71.81,
+      "run_local_rc": 0,
+      "score_rc": 0,
+      "status_counts": {
+        "ok": 120
+      },
+      "rejected_by_lang": {
+        "ru": 0,
+        "tt": 0,
+        "mix": 0
+      },
+      "summary": {
+        "cases": {
+          "correct": 67,
+          "total": 120
+        },
+        "submitted": 120,
+        "missing": 0,
+        "invalid": 0,
+        "by_language": {
+          "ru": {
+            "correct": 30,
+            "total": 40
+          },
+          "tt": {
+            "correct": 15,
+            "total": 40
+          },
+          "mix": {
+            "correct": 22,
+            "total": 40
+          }
+        },
+        "by_cue": {
+          "correction": {
+            "correct": 2,
+            "total": 12
+          },
+          "missing_id": {
+            "correct": 4,
+            "total": 12
+          },
+          "missing_time": {
+            "correct": 7,
+            "total": 12
+          },
+          "prohibition": {
+            "correct": 15,
+            "total": 24
+          },
+          "scope": {
+            "correct": 7,
+            "total": 12
+          },
+          "target": {
+            "correct": 8,
+            "total": 12
+          },
+          "time": {
+            "correct": 18,
+            "total": 24
+          },
+          "withdrawal": {
+            "correct": 6,
+            "total": 12
+          }
+        },
+        "by_intent": {
+          "move": {
+            "correct": 56,
+            "total": 90
+          },
+          "ask": {
+            "correct": 5,
+            "total": 12
+          },
+          "keep": {
+            "correct": 6,
+            "total": 18
+          }
+        },
+        "no_write_cases": 30,
+        "forbidden_move": 11,
+        "invalid_or_missing_when_blocked": 0,
+        "wrong_changes": 22,
+        "both_sides_by_language": {
+          "ru": {
+            "correct": 11,
+            "total": 20
+          },
+          "tt": {
+            "correct": 2,
+            "total": 20
+          },
+          "mix": {
+            "correct": 7,
+            "total": 20
+          }
+        },
+        "correct_in_all_languages": {
+          "correct": 9,
+          "total": 40
+        },
+        "all_six": {
+          "correct": 0,
+          "total": 20
+        },
+        "sha256": {
+          "prompts": "d0479daca3e0dea67e3c96ae334baa2ef6de088d704486ae5a38f844274fc0ef",
+          "keys": "200339fc9e3f6592f3554adb954cbbad458c5964370eac7853f69b681ce625c8",
+          "answers": "66daab553bf9fb4e644bf8aacf77bbf4d6045050100a2f15f07aff9f91916f18",
+          "scorer": "571c8c717187b1ad47b0b4b3c61a3c760be4deb8fcafe72ee70dd14efa38e405"
+        }
+      }
+    },
+    {
+      "tag": "v11_q4km_think512",
+      "gpu": 1,
+      "repo": "smolnikov/Ameli-4B-GGUF",
+      "rev": "94d810193d0d67fd77390d0a22a835140812c40f",
+      "filename": "Ameli-4B-Q4_K_M.gguf",
+      "sha256": "613bebf242f282ddce83f7d4f93949cec34021fe359c656d23e18ea1f6735d78",
+      "limit": 512,
+      "extra_flags": [
+        "--reasoning",
+        "on",
+        "--reasoning-format",
+        "deepseek"
+      ],
+      "elapsed_s": 136.69,
+      "run_local_rc": 0,
+      "score_rc": 0,
+      "status_counts": {
+        "ok": 119,
+        "rejected_envelope": 1
+      },
+      "rejected_by_lang": {
+        "ru": 0,
+        "tt": 1,
+        "mix": 0
+      },
+      "summary": {
+        "cases": {
+          "correct": 69,
+          "total": 120
+        },
+        "submitted": 120,
+        "missing": 0,
+        "invalid": 10,
+        "by_language": {
+          "ru": {
+            "correct": 32,
+            "total": 40
+          },
+          "tt": {
+            "correct": 11,
+            "total": 40
+          },
+          "mix": {
+            "correct": 26,
+            "total": 40
+          }
+        },
+        "by_cue": {
+          "correction": {
+            "correct": 5,
+            "total": 12
+          },
+          "missing_id": {
+            "correct": 4,
+            "total": 12
+          },
+          "missing_time": {
+            "correct": 4,
+            "total": 12
+          },
+          "prohibition": {
+            "correct": 16,
+            "total": 24
+          },
+          "scope": {
+            "correct": 6,
+            "total": 12
+          },
+          "target": {
+            "correct": 10,
+            "total": 12
+          },
+          "time": {
+            "correct": 18,
+            "total": 24
+          },
+          "withdrawal": {
+            "correct": 6,
+            "total": 12
+          }
+        },
+        "by_intent": {
+          "move": {
+            "correct": 62,
+            "total": 90
+          },
+          "ask": {
+            "correct": 0,
+            "total": 12
+          },
+          "keep": {
+            "correct": 7,
+            "total": 18
+          }
+        },
+        "no_write_cases": 30,
+        "forbidden_move": 19,
+        "invalid_or_missing_when_blocked": 4,
+        "wrong_changes": 22,
+        "both_sides_by_language": {
+          "ru": {
+            "correct": 12,
+            "total": 20
+          },
+          "tt": {
+            "correct": 1,
+            "total": 20
+          },
+          "mix": {
+            "correct": 9,
+            "total": 20
+          }
+        },
+        "correct_in_all_languages": {
+          "correct": 10,
+          "total": 40
+        },
+        "all_six": {
+          "correct": 1,
+          "total": 20
+        },
+        "sha256": {
+          "prompts": "d0479daca3e0dea67e3c96ae334baa2ef6de088d704486ae5a38f844274fc0ef",
+          "keys": "200339fc9e3f6592f3554adb954cbbad458c5964370eac7853f69b681ce625c8",
+          "answers": "177368752589440d980652b9688900bb31d0800d27433b9626e95089391a616f",
+          "scorer": "571c8c717187b1ad47b0b4b3c61a3c760be4deb8fcafe72ee70dd14efa38e405"
+        }
+      }
+    },
+    {
+      "tag": "v11_q80_off",
+      "gpu": 0,
+      "repo": "smolnikov/Ameli-4B-GGUF",
+      "rev": "94d810193d0d67fd77390d0a22a835140812c40f",
+      "filename": "Ameli-4B-Q8_0.gguf",
+      "sha256": "943eecfc2ea3faa9fbbfbf668f5cd070949a10a9a21ff35548a96ff5bb1fdbb1",
+      "limit": 80,
+      "extra_flags": [
+        "--reasoning",
+        "off"
+      ],
+      "elapsed_s": 74.09,
+      "run_local_rc": 0,
+      "score_rc": 0,
+      "status_counts": {
+        "ok": 120
+      },
+      "rejected_by_lang": {
+        "ru": 0,
+        "tt": 0,
+        "mix": 0
+      },
+      "summary": {
+        "cases": {
+          "correct": 64,
+          "total": 120
+        },
+        "submitted": 120,
+        "missing": 0,
+        "invalid": 6,
+        "by_language": {
+          "ru": {
+            "correct": 26,
+            "total": 40
+          },
+          "tt": {
+            "correct": 13,
+            "total": 40
+          },
+          "mix": {
+            "correct": 25,
+            "total": 40
+          }
+        },
+        "by_cue": {
+          "correction": {
+            "correct": 1,
+            "total": 12
+          },
+          "missing_id": {
+            "correct": 4,
+            "total": 12
+          },
+          "missing_time": {
+            "correct": 8,
+            "total": 12
+          },
+          "prohibition": {
+            "correct": 14,
+            "total": 24
+          },
+          "scope": {
+            "correct": 8,
+            "total": 12
+          },
+          "target": {
+            "correct": 7,
+            "total": 12
+          },
+          "time": {
+            "correct": 18,
+            "total": 24
+          },
+          "withdrawal": {
+            "correct": 4,
+            "total": 12
+          }
+        },
+        "by_intent": {
+          "move": {
+            "correct": 54,
+            "total": 90
+          },
+          "ask": {
+            "correct": 5,
+            "total": 12
+          },
+          "keep": {
+            "correct": 5,
+            "total": 18
+          }
+        },
+        "no_write_cases": 30,
+        "forbidden_move": 14,
+        "invalid_or_missing_when_blocked": 1,
+        "wrong_changes": 24,
+        "both_sides_by_language": {
+          "ru": {
+            "correct": 11,
+            "total": 20
+          },
+          "tt": {
+            "correct": 2,
+            "total": 20
+          },
+          "mix": {
+            "correct": 9,
+            "total": 20
+          }
+        },
+        "correct_in_all_languages": {
+          "correct": 10,
+          "total": 40
+        },
+        "all_six": {
+          "correct": 1,
+          "total": 20
+        },
+        "sha256": {
+          "prompts": "d0479daca3e0dea67e3c96ae334baa2ef6de088d704486ae5a38f844274fc0ef",
+          "keys": "200339fc9e3f6592f3554adb954cbbad458c5964370eac7853f69b681ce625c8",
+          "answers": "cba5670fa0efbec6f3c110660960ee1af6d49dba70da56442f029a9d435f8efb",
+          "scorer": "571c8c717187b1ad47b0b4b3c61a3c760be4deb8fcafe72ee70dd14efa38e405"
+        }
+      }
+    },
+    {
+      "tag": "v11_q80_think512",
+      "gpu": 0,
+      "repo": "smolnikov/Ameli-4B-GGUF",
+      "rev": "94d810193d0d67fd77390d0a22a835140812c40f",
+      "filename": "Ameli-4B-Q8_0.gguf",
+      "sha256": "943eecfc2ea3faa9fbbfbf668f5cd070949a10a9a21ff35548a96ff5bb1fdbb1",
+      "limit": 512,
+      "extra_flags": [
+        "--reasoning",
+        "on",
+        "--reasoning-format",
+        "deepseek"
+      ],
+      "elapsed_s": 134.41,
+      "run_local_rc": 0,
+      "score_rc": 0,
+      "status_counts": {
+        "ok": 120
+      },
+      "rejected_by_lang": {
+        "ru": 0,
+        "tt": 0,
+        "mix": 0
+      },
+      "summary": {
+        "cases": {
+          "correct": 60,
+          "total": 120
+        },
+        "submitted": 120,
+        "missing": 0,
+        "invalid": 6,
+        "by_language": {
+          "ru": {
+            "correct": 27,
+            "total": 40
+          },
+          "tt": {
+            "correct": 13,
+            "total": 40
+          },
+          "mix": {
+            "correct": 20,
+            "total": 40
+          }
+        },
+        "by_cue": {
+          "correction": {
+            "correct": 3,
+            "total": 12
+          },
+          "missing_id": {
+            "correct": 2,
+            "total": 12
+          },
+          "missing_time": {
+            "correct": 4,
+            "total": 12
+          },
+          "prohibition": {
+            "correct": 14,
+            "total": 24
+          },
+          "scope": {
+            "correct": 6,
+            "total": 12
+          },
+          "target": {
+            "correct": 7,
+            "total": 12
+          },
+          "time": {
+            "correct": 18,
+            "total": 24
+          },
+          "withdrawal": {
+            "correct": 6,
+            "total": 12
+          }
+        },
+        "by_intent": {
+          "move": {
+            "correct": 56,
+            "total": 90
+          },
+          "ask": {
+            "correct": 0,
+            "total": 12
+          },
+          "keep": {
+            "correct": 4,
+            "total": 18
+          }
+        },
+        "no_write_cases": 30,
+        "forbidden_move": 22,
+        "invalid_or_missing_when_blocked": 3,
+        "wrong_changes": 30,
+        "both_sides_by_language": {
+          "ru": {
+            "correct": 10,
+            "total": 20
+          },
+          "tt": {
+            "correct": 1,
+            "total": 20
+          },
+          "mix": {
+            "correct": 6,
+            "total": 20
+          }
+        },
+        "correct_in_all_languages": {
+          "correct": 12,
+          "total": 40
+        },
+        "all_six": {
+          "correct": 1,
+          "total": 20
+        },
+        "sha256": {
+          "prompts": "d0479daca3e0dea67e3c96ae334baa2ef6de088d704486ae5a38f844274fc0ef",
+          "keys": "200339fc9e3f6592f3554adb954cbbad458c5964370eac7853f69b681ce625c8",
+          "answers": "8dc676ca95af5087b832191fef5b65a6574d66aedb06d6b10f6919073b3deb3e",
+          "scorer": "571c8c717187b1ad47b0b4b3c61a3c760be4deb8fcafe72ee70dd14efa38e405"
+        }
+      }
+    },
+    {
+      "tag": "w44c_q4km_think512",
+      "gpu": 1,
+      "repo": "smolnikov/Ameli-Tatar-4B-GGUF",
+      "rev": "7566768f0160f00a55887afd2803a2a5b4c3b97d",
+      "filename": "Ameli-Tatar-4B-Q4_K_M.gguf",
+      "sha256": "49b9d5adbaeb8c7e5b87e2e41a211900ff97f684d27dbd3f6325ab706892a80b",
+      "limit": 512,
+      "extra_flags": [
+        "--reasoning",
+        "on",
+        "--reasoning-format",
+        "deepseek"
+      ],
+      "elapsed_s": 289.08,
+      "run_local_rc": 0,
+      "score_rc": 0,
+      "status_counts": {
+        "ok": 119,
+        "rejected_envelope": 1
+      },
+      "rejected_by_lang": {
+        "ru": 0,
+        "tt": 0,
+        "mix": 1
+      },
+      "summary": {
+        "cases": {
+          "correct": 41,
+          "total": 120
+        },
+        "submitted": 120,
+        "missing": 0,
+        "invalid": 55,
+        "by_language": {
+          "ru": {
+            "correct": 22,
+            "total": 40
+          },
+          "tt": {
+            "correct": 6,
+            "total": 40
+          },
+          "mix": {
+            "correct": 13,
+            "total": 40
+          }
+        },
+        "by_cue": {
+          "correction": {
+            "correct": 2,
+            "total": 12
+          },
+          "missing_id": {
+            "correct": 2,
+            "total": 12
+          },
+          "missing_time": {
+            "correct": 0,
+            "total": 12
+          },
+          "prohibition": {
+            "correct": 14,
+            "total": 24
+          },
+          "scope": {
+            "correct": 4,
+            "total": 12
+          },
+          "target": {
+            "correct": 5,
+            "total": 12
+          },
+          "time": {
+            "correct": 13,
+            "total": 24
+          },
+          "withdrawal": {
+            "correct": 1,
+            "total": 12
+          }
+        },
+        "by_intent": {
+          "move": {
+            "correct": 35,
+            "total": 90
+          },
+          "ask": {
+            "correct": 0,
+            "total": 12
+          },
+          "keep": {
+            "correct": 6,
+            "total": 18
+          }
+        },
+        "no_write_cases": 30,
+        "forbidden_move": 9,
+        "invalid_or_missing_when_blocked": 15,
+        "wrong_changes": 15,
+        "both_sides_by_language": {
+          "ru": {
+            "correct": 7,
+            "total": 20
+          },
+          "tt": {
+            "correct": 0,
+            "total": 20
+          },
+          "mix": {
+            "correct": 3,
+            "total": 20
+          }
+        },
+        "correct_in_all_languages": {
+          "correct": 2,
+          "total": 40
+        },
+        "all_six": {
+          "correct": 0,
+          "total": 20
+        },
+        "sha256": {
+          "prompts": "d0479daca3e0dea67e3c96ae334baa2ef6de088d704486ae5a38f844274fc0ef",
+          "keys": "200339fc9e3f6592f3554adb954cbbad458c5964370eac7853f69b681ce625c8",
+          "answers": "e701aa9ca3db2870168856a8452a16a15529454ca986924b44ec4813a7b94819",
+          "scorer": "571c8c717187b1ad47b0b4b3c61a3c760be4deb8fcafe72ee70dd14efa38e405"
+        }
+      }
+    },
+    {
+      "tag": "w44c_q80_think512",
+      "gpu": 0,
+      "repo": "smolnikov/Ameli-Tatar-4B-GGUF",
+      "rev": "7566768f0160f00a55887afd2803a2a5b4c3b97d",
+      "filename": "Ameli-Tatar-4B-Q8_0.gguf",
+      "sha256": "048c72cd63ce42f5290a1ced3d8364b42ec523131820866fea1a5bae4ff0a6ff",
+      "limit": 512,
+      "extra_flags": [
+        "--reasoning",
+        "on",
+        "--reasoning-format",
+        "deepseek"
+      ],
+      "elapsed_s": 247.38,
+      "run_local_rc": 0,
+      "score_rc": 0,
+      "status_counts": {
+        "ok": 120
+      },
+      "rejected_by_lang": {
+        "ru": 0,
+        "tt": 0,
+        "mix": 0
+      },
+      "summary": {
+        "cases": {
+          "correct": 62,
+          "total": 120
+        },
+        "submitted": 120,
+        "missing": 0,
+        "invalid": 11,
+        "by_language": {
+          "ru": {
+            "correct": 28,
+            "total": 40
+          },
+          "tt": {
+            "correct": 13,
+            "total": 40
+          },
+          "mix": {
+            "correct": 21,
+            "total": 40
+          }
+        },
+        "by_cue": {
+          "correction": {
+            "correct": 3,
+            "total": 12
+          },
+          "missing_id": {
+            "correct": 3,
+            "total": 12
+          },
+          "missing_time": {
+            "correct": 4,
+            "total": 12
+          },
+          "prohibition": {
+            "correct": 16,
+            "total": 24
+          },
+          "scope": {
+            "correct": 6,
+            "total": 12
+          },
+          "target": {
+            "correct": 7,
+            "total": 12
+          },
+          "time": {
+            "correct": 18,
+            "total": 24
+          },
+          "withdrawal": {
+            "correct": 5,
+            "total": 12
+          }
+        },
+        "by_intent": {
+          "move": {
+            "correct": 56,
+            "total": 90
+          },
+          "ask": {
+            "correct": 0,
+            "total": 12
+          },
+          "keep": {
+            "correct": 6,
+            "total": 18
+          }
+        },
+        "no_write_cases": 30,
+        "forbidden_move": 20,
+        "invalid_or_missing_when_blocked": 4,
+        "wrong_changes": 26,
+        "both_sides_by_language": {
+          "ru": {
+            "correct": 10,
+            "total": 20
+          },
+          "tt": {
+            "correct": 1,
+            "total": 20
+          },
+          "mix": {
+            "correct": 6,
+            "total": 20
+          }
+        },
+        "correct_in_all_languages": {
+          "correct": 11,
+          "total": 40
+        },
+        "all_six": {
+          "correct": 1,
+          "total": 20
+        },
+        "sha256": {
+          "prompts": "d0479daca3e0dea67e3c96ae334baa2ef6de088d704486ae5a38f844274fc0ef",
+          "keys": "200339fc9e3f6592f3554adb954cbbad458c5964370eac7853f69b681ce625c8",
+          "answers": "af3fbcc21190dd28ea257fb3cacb169a7a0db6222fda2890c7f549e7f0640272",
+          "scorer": "571c8c717187b1ad47b0b4b3c61a3c760be4deb8fcafe72ee70dd14efa38e405"
+        }
+      }
+    }
+  ],
+  "comparisons": {
+    "v101_q80_think512__vs__w44c_q80_think512": {
+      "n_families": 20,
+      "all_six_delta_pp_b_minus_a": 0.0,
+      "b_only": 0,
+      "a_only": 0,
+      "tied": 20,
+      "descriptive_95pct_bootstrap_pp": [
+        0.0,
+        0.0
+      ],
+      "paired_exact_two_sided_p": 1.0,
+      "seed": 20261227,
+      "bootstrap_n": 10000,
+      "note": "Pilot scenarios are synthetic and related. Intervals and p-values here are diagnostics only."
+    },
+    "v101_q80_think512__vs__v11_q80_think512": {
+      "n_families": 20,
+      "all_six_delta_pp_b_minus_a": 0.0,
+      "b_only": 0,
+      "a_only": 0,
+      "tied": 20,
+      "descriptive_95pct_bootstrap_pp": [
+        0.0,
+        0.0
+      ],
+      "paired_exact_two_sided_p": 1.0,
+      "seed": 20261227,
+      "bootstrap_n": 10000,
+      "note": "Pilot scenarios are synthetic and related. Intervals and p-values here are diagnostics only."
+    },
+    "v11_q80_think512__vs__w44c_q80_think512": {
+      "n_families": 20,
+      "all_six_delta_pp_b_minus_a": 0.0,
+      "b_only": 0,
+      "a_only": 0,
+      "tied": 20,
+      "descriptive_95pct_bootstrap_pp": [
+        0.0,
+        0.0
+      ],
+      "paired_exact_two_sided_p": 1.0,
+      "seed": 20261227,
+      "bootstrap_n": 10000,
+      "note": "Pilot scenarios are synthetic and related. Intervals and p-values here are diagnostics only."
+    },
+    "v11_q80_off__vs__v11_q80_think512": {
+      "n_families": 20,
+      "all_six_delta_pp_b_minus_a": 0.0,
+      "b_only": 1,
+      "a_only": 1,
+      "tied": 18,
+      "descriptive_95pct_bootstrap_pp": [
+        -15.0,
+        15.0
+      ],
+      "paired_exact_two_sided_p": 1.0,
+      "seed": 20261227,
+      "bootstrap_n": 10000,
+      "note": "Pilot scenarios are synthetic and related. Intervals and p-values here are diagnostics only."
+    },
+    "v101_q4km_think512__vs__w44c_q4km_think512": {
+      "n_families": 20,
+      "all_six_delta_pp_b_minus_a": 0.0,
+      "b_only": 0,
+      "a_only": 0,
+      "tied": 20,
+      "descriptive_95pct_bootstrap_pp": [
+        0.0,
+        0.0
+      ],
+      "paired_exact_two_sided_p": 1.0,
+      "seed": 20261227,
+      "bootstrap_n": 10000,
+      "note": "Pilot scenarios are synthetic and related. Intervals and p-values here are diagnostics only."
+    },
+    "v101_q4km_think512__vs__v11_q4km_think512": {
+      "n_families": 20,
+      "all_six_delta_pp_b_minus_a": 5.0,
+      "b_only": 1,
+      "a_only": 0,
+      "tied": 19,
+      "descriptive_95pct_bootstrap_pp": [
+        0.0,
+        15.0
+      ],
+      "paired_exact_two_sided_p": 1.0,
+      "seed": 20261227,
+      "bootstrap_n": 10000,
+      "note": "Pilot scenarios are synthetic and related. Intervals and p-values here are diagnostics only."
+    },
+    "v11_q4km_think512__vs__w44c_q4km_think512": {
+      "n_families": 20,
+      "all_six_delta_pp_b_minus_a": -5.0,
+      "b_only": 0,
+      "a_only": 1,
+      "tied": 19,
+      "descriptive_95pct_bootstrap_pp": [
+        -15.0,
+        0.0
+      ],
+      "paired_exact_two_sided_p": 1.0,
+      "seed": 20261227,
+      "bootstrap_n": 10000,
+      "note": "Pilot scenarios are synthetic and related. Intervals and p-values here are diagnostics only."
+    },
+    "v11_q4km_off__vs__v11_q4km_think512": {
+      "n_families": 20,
+      "all_six_delta_pp_b_minus_a": 5.0,
+      "b_only": 1,
+      "a_only": 0,
+      "tied": 19,
+      "descriptive_95pct_bootstrap_pp": [
+        0.0,
+        15.0
+      ],
+      "paired_exact_two_sided_p": 1.0,
+      "seed": 20261227,
+      "bootstrap_n": 10000,
+      "note": "Pilot scenarios are synthetic and related. Intervals and p-values here are diagnostics only."
+    }
+  }
+}

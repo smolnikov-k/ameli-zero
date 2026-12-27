@@ -1,0 +1,55 @@
+{
+  "seed": 20261227,
+  "train": {
+    "pairs": 648,
+    "cases": 1296,
+    "by_domain": {
+      "shopping_list": 132,
+      "alarms": 132,
+      "smart_home": 132,
+      "reminders": 126,
+      "budget_notes": 126
+    },
+    "by_cue": {
+      "prohibition": 93,
+      "param_change": 72,
+      "target": 90,
+      "missing_id": 90,
+      "missing_param": 60,
+      "correction": 81,
+      "withdrawal": 81,
+      "negation_scope": 81
+    },
+    "by_lang": {
+      "ru": 216,
+      "tt": 216,
+      "mix": 216
+    }
+  },
+  "val_unseen_timers": {
+    "pairs": 60,
+    "cases": 120,
+    "by_domain": {
+      "timers": 60
+    },
+    "by_cue": {
+      "prohibition": 9,
+      "param_change": 9,
+      "target": 6,
+      "missing_id": 9,
+      "missing_param": 6,
+      "correction": 9,
+      "withdrawal": 6,
+      "negation_scope": 6
+    },
+    "by_lang": {
+      "ru": 20,
+      "tt": 20,
+      "mix": 20
+    }
+  },
+  "sha256": {
+    "train_pairs.jsonl": "aa4f758921724a4acf2d07b6652da1dc15ea5af55cf322664149a9a034e4a683",
+    "val_unseen_timers.jsonl": "c92e79f084a12b05c9b60382691fc0a435be4c0885928cca673b7b4d4b4fd399"
+  }
+}

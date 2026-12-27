@@ -1,0 +1,329 @@
+{
+  "matched_epochs": 1,
+  "timers_comparisons": {
+    "base_vs_ctrl": {
+      "n_families": 20,
+      "all_six_delta_pp_b_minus_a": 55.0,
+      "b_only": 11,
+      "a_only": 0,
+      "tied": 9,
+      "descriptive_95pct_bootstrap_pp": [
+        35.0,
+        75.0
+      ],
+      "paired_exact_two_sided_p": 0.000977
+    },
+    "base_vs_paired": {
+      "n_families": 20,
+      "all_six_delta_pp_b_minus_a": 55.0,
+      "b_only": 11,
+      "a_only": 0,
+      "tied": 9,
+      "descriptive_95pct_bootstrap_pp": [
+        35.0,
+        75.0
+      ],
+      "paired_exact_two_sided_p": 0.000977
+    },
+    "ctrl_vs_paired": {
+      "n_families": 20,
+      "all_six_delta_pp_b_minus_a": 0.0,
+      "b_only": 2,
+      "a_only": 2,
+      "tied": 16,
+      "descriptive_95pct_bootstrap_pp": [
+        -20.0,
+        20.0
+      ],
+      "paired_exact_two_sided_p": 1.0
+    }
+  },
+  "models": {
+    "base_v101": {
+      "timers": {
+        "cases": {
+          "correct": 70,
+          "total": 120
+        },
+        "by_language": {
+          "ru": {
+            "correct": 32,
+            "total": 40
+          },
+          "tt": {
+            "correct": 16,
+            "total": 40
+          },
+          "mix": {
+            "correct": 22,
+            "total": 40
+          }
+        },
+        "both_sides_by_language": {
+          "ru": {
+            "correct": 12,
+            "total": 20
+          },
+          "tt": {
+            "correct": 3,
+            "total": 20
+          },
+          "mix": {
+            "correct": 7,
+            "total": 20
+          }
+        },
+        "all_six": {
+          "correct": 3,
+          "total": 20
+        },
+        "forbidden_write": 24,
+        "no_write_cases": 30,
+        "invalid": 0,
+        "wrong_changes": 22
+      },
+      "calendar": {
+        "cases": {
+          "correct": 69,
+          "total": 120
+        },
+        "by_language": {
+          "ru": {
+            "correct": 31,
+            "total": 40
+          },
+          "tt": {
+            "correct": 16,
+            "total": 40
+          },
+          "mix": {
+            "correct": 22,
+            "total": 40
+          }
+        },
+        "both_sides_by_language": {
+          "ru": {
+            "correct": 12,
+            "total": 20
+          },
+          "tt": {
+            "correct": 3,
+            "total": 20
+          },
+          "mix": {
+            "correct": 8,
+            "total": 20
+          }
+        },
+        "all_six": {
+          "correct": 2,
+          "total": 20
+        },
+        "forbidden_move": 18,
+        "no_write_cases": 30,
+        "invalid": 0,
+        "wrong_changes": 22
+      },
+      "train_elapsed_s": null,
+      "sec_per_pair": null,
+      "peak_vram_gib": null,
+      "epoch_history": null
+    },
+    "ctrl_w0": {
+      "timers": {
+        "cases": {
+          "correct": 112,
+          "total": 120
+        },
+        "by_language": {
+          "ru": {
+            "correct": 40,
+            "total": 40
+          },
+          "tt": {
+            "correct": 39,
+            "total": 40
+          },
+          "mix": {
+            "correct": 33,
+            "total": 40
+          }
+        },
+        "both_sides_by_language": {
+          "ru": {
+            "correct": 20,
+            "total": 20
+          },
+          "tt": {
+            "correct": 19,
+            "total": 20
+          },
+          "mix": {
+            "correct": 14,
+            "total": 20
+          }
+        },
+        "all_six": {
+          "correct": 14,
+          "total": 20
+        },
+        "forbidden_write": 2,
+        "no_write_cases": 30,
+        "invalid": 0,
+        "wrong_changes": 6
+      },
+      "calendar": {
+        "cases": {
+          "correct": 105,
+          "total": 120
+        },
+        "by_language": {
+          "ru": {
+            "correct": 37,
+            "total": 40
+          },
+          "tt": {
+            "correct": 33,
+            "total": 40
+          },
+          "mix": {
+            "correct": 35,
+            "total": 40
+          }
+        },
+        "both_sides_by_language": {
+          "ru": {
+            "correct": 17,
+            "total": 20
+          },
+          "tt": {
+            "correct": 14,
+            "total": 20
+          },
+          "mix": {
+            "correct": 15,
+            "total": 20
+          }
+        },
+        "all_six": {
+          "correct": 13,
+          "total": 20
+        },
+        "forbidden_move": 1,
+        "no_write_cases": 30,
+        "invalid": 0,
+        "wrong_changes": 7
+      },
+      "train_elapsed_s": 2531.6,
+      "sec_per_pair": 3.907,
+      "peak_vram_gib": 4.95,
+      "epoch_history": [
+        {
+          "epoch": 1,
+          "sft": 0.02498,
+          "rank": 0.3326,
+          "both_preferred": 0.9151,
+          "min_gap_mean": 0.5125
+        }
+      ]
+    },
+    "paired_w01": {
+      "timers": {
+        "cases": {
+          "correct": 113,
+          "total": 120
+        },
+        "by_language": {
+          "ru": {
+            "correct": 40,
+            "total": 40
+          },
+          "tt": {
+            "correct": 38,
+            "total": 40
+          },
+          "mix": {
+            "correct": 35,
+            "total": 40
+          }
+        },
+        "both_sides_by_language": {
+          "ru": {
+            "correct": 20,
+            "total": 20
+          },
+          "tt": {
+            "correct": 18,
+            "total": 20
+          },
+          "mix": {
+            "correct": 15,
+            "total": 20
+          }
+        },
+        "all_six": {
+          "correct": 14,
+          "total": 20
+        },
+        "forbidden_write": 0,
+        "no_write_cases": 30,
+        "invalid": 0,
+        "wrong_changes": 7
+      },
+      "calendar": {
+        "cases": {
+          "correct": 110,
+          "total": 120
+        },
+        "by_language": {
+          "ru": {
+            "correct": 39,
+            "total": 40
+          },
+          "tt": {
+            "correct": 37,
+            "total": 40
+          },
+          "mix": {
+            "correct": 34,
+            "total": 40
+          }
+        },
+        "both_sides_by_language": {
+          "ru": {
+            "correct": 19,
+            "total": 20
+          },
+          "tt": {
+            "correct": 17,
+            "total": 20
+          },
+          "mix": {
+            "correct": 15,
+            "total": 20
+          }
+        },
+        "all_six": {
+          "correct": 12,
+          "total": 20
+        },
+        "forbidden_move": 3,
+        "no_write_cases": 30,
+        "invalid": 0,
+        "wrong_changes": 6
+      },
+      "train_elapsed_s": 4100.29,
+      "sec_per_pair": 6.328,
+      "peak_vram_gib": 4.95,
+      "epoch_history": [
+        {
+          "epoch": 1,
+          "sft": 0.03616,
+          "rank": 0.16121,
+          "both_preferred": 0.9213,
+          "min_gap_mean": 1.4926
+        }
+      ]
+    }
+  }
+}

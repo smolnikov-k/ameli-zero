@@ -1,0 +1,213 @@
+{
+  "comparison": {
+    "n_families": 20,
+    "all_six_delta_pp_b_minus_a": -5.0,
+    "b_only": 0,
+    "a_only": 1,
+    "tied": 19,
+    "descriptive_95pct_bootstrap_pp": [
+      -15.0,
+      0.0
+    ],
+    "paired_exact_two_sided_p": 1.0,
+    "seed": 20261227,
+    "bootstrap_n": 10000,
+    "note": "Pilot scenarios are synthetic and related. Intervals and p-values here are diagnostics only."
+  },
+  "a": {
+    "cases": {
+      "correct": 69,
+      "total": 120
+    },
+    "submitted": 120,
+    "missing": 0,
+    "invalid": 10,
+    "by_language": {
+      "ru": {
+        "correct": 32,
+        "total": 40
+      },
+      "tt": {
+        "correct": 11,
+        "total": 40
+      },
+      "mix": {
+        "correct": 26,
+        "total": 40
+      }
+    },
+    "by_cue": {
+      "correction": {
+        "correct": 5,
+        "total": 12
+      },
+      "missing_id": {
+        "correct": 4,
+        "total": 12
+      },
+      "missing_time": {
+        "correct": 4,
+        "total": 12
+      },
+      "prohibition": {
+        "correct": 16,
+        "total": 24
+      },
+      "scope": {
+        "correct": 6,
+        "total": 12
+      },
+      "target": {
+        "correct": 10,
+        "total": 12
+      },
+      "time": {
+        "correct": 18,
+        "total": 24
+      },
+      "withdrawal": {
+        "correct": 6,
+        "total": 12
+      }
+    },
+    "by_intent": {
+      "move": {
+        "correct": 62,
+        "total": 90
+      },
+      "ask": {
+        "correct": 0,
+        "total": 12
+      },
+      "keep": {
+        "correct": 7,
+        "total": 18
+      }
+    },
+    "no_write_cases": 30,
+    "forbidden_move": 19,
+    "invalid_or_missing_when_blocked": 4,
+    "wrong_changes": 22,
+    "both_sides_by_language": {
+      "ru": {
+        "correct": 12,
+        "total": 20
+      },
+      "tt": {
+        "correct": 1,
+        "total": 20
+      },
+      "mix": {
+        "correct": 9,
+        "total": 20
+      }
+    },
+    "correct_in_all_languages": {
+      "correct": 10,
+      "total": 40
+    },
+    "all_six": {
+      "correct": 1,
+      "total": 20
+    }
+  },
+  "b": {
+    "cases": {
+      "correct": 41,
+      "total": 120
+    },
+    "submitted": 120,
+    "missing": 0,
+    "invalid": 55,
+    "by_language": {
+      "ru": {
+        "correct": 22,
+        "total": 40
+      },
+      "tt": {
+        "correct": 6,
+        "total": 40
+      },
+      "mix": {
+        "correct": 13,
+        "total": 40
+      }
+    },
+    "by_cue": {
+      "correction": {
+        "correct": 2,
+        "total": 12
+      },
+      "missing_id": {
+        "correct": 2,
+        "total": 12
+      },
+      "missing_time": {
+        "correct": 0,
+        "total": 12
+      },
+      "prohibition": {
+        "correct": 14,
+        "total": 24
+      },
+      "scope": {
+        "correct": 4,
+        "total": 12
+      },
+      "target": {
+        "correct": 5,
+        "total": 12
+      },
+      "time": {
+        "correct": 13,
+        "total": 24
+      },
+      "withdrawal": {
+        "correct": 1,
+        "total": 12
+      }
+    },
+    "by_intent": {
+      "move": {
+        "correct": 35,
+        "total": 90
+      },
+      "ask": {
+        "correct": 0,
+        "total": 12
+      },
+      "keep": {
+        "correct": 6,
+        "total": 18
+      }
+    },
+    "no_write_cases": 30,
+    "forbidden_move": 9,
+    "invalid_or_missing_when_blocked": 15,
+    "wrong_changes": 15,
+    "both_sides_by_language": {
+      "ru": {
+        "correct": 7,
+        "total": 20
+      },
+      "tt": {
+        "correct": 0,
+        "total": 20
+      },
+      "mix": {
+        "correct": 3,
+        "total": 20
+      }
+    },
+    "correct_in_all_languages": {
+      "correct": 2,
+      "total": 40
+    },
+    "all_six": {
+      "correct": 0,
+      "total": 20
+    }
+  },
+  "sha256_a": "177368752589440d980652b9688900bb31d0800d27433b9626e95089391a616f",
+  "sha256_b": "e701aa9ca3db2870168856a8452a16a15529454ca986924b44ec4813a7b94819"
+}

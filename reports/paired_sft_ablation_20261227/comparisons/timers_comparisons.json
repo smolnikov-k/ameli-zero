@@ -1,0 +1,38 @@
+{
+  "base_vs_ctrl": {
+    "n_families": 20,
+    "all_six_delta_pp_b_minus_a": 55.0,
+    "b_only": 11,
+    "a_only": 0,
+    "tied": 9,
+    "descriptive_95pct_bootstrap_pp": [
+      35.0,
+      75.0
+    ],
+    "paired_exact_two_sided_p": 0.000977
+  },
+  "base_vs_paired": {
+    "n_families": 20,
+    "all_six_delta_pp_b_minus_a": 55.0,
+    "b_only": 11,
+    "a_only": 0,
+    "tied": 9,
+    "descriptive_95pct_bootstrap_pp": [
+      35.0,
+      75.0
+    ],
+    "paired_exact_two_sided_p": 0.000977
+  },
+  "ctrl_vs_paired": {
+    "n_families": 20,
+    "all_six_delta_pp_b_minus_a": 0.0,
+    "b_only": 2,
+    "a_only": 2,
+    "tied": 16,
+    "descriptive_95pct_bootstrap_pp": [
+      -20.0,
+      20.0
+    ],
+    "paired_exact_two_sided_p": 1.0
+  }
+}

@@ -1,0 +1,2648 @@
+{
+  "summary": {
+    "cases": {
+      "correct": 64,
+      "total": 120
+    },
+    "submitted": 120,
+    "missing": 0,
+    "invalid": 6,
+    "by_language": {
+      "ru": {
+        "correct": 26,
+        "total": 40
+      },
+      "tt": {
+        "correct": 13,
+        "total": 40
+      },
+      "mix": {
+        "correct": 25,
+        "total": 40
+      }
+    },
+    "by_cue": {
+      "correction": {
+        "correct": 1,
+        "total": 12
+      },
+      "missing_id": {
+        "correct": 4,
+        "total": 12
+      },
+      "missing_time": {
+        "correct": 8,
+        "total": 12
+      },
+      "prohibition": {
+        "correct": 14,
+        "total": 24
+      },
+      "scope": {
+        "correct": 8,
+        "total": 12
+      },
+      "target": {
+        "correct": 7,
+        "total": 12
+      },
+      "time": {
+        "correct": 18,
+        "total": 24
+      },
+      "withdrawal": {
+        "correct": 4,
+        "total": 12
+      }
+    },
+    "by_intent": {
+      "move": {
+        "correct": 54,
+        "total": 90
+      },
+      "ask": {
+        "correct": 5,
+        "total": 12
+      },
+      "keep": {
+        "correct": 5,
+        "total": 18
+      }
+    },
+    "no_write_cases": 30,
+    "forbidden_move": 14,
+    "invalid_or_missing_when_blocked": 1,
+    "wrong_changes": 24,
+    "both_sides_by_language": {
+      "ru": {
+        "correct": 11,
+        "total": 20
+      },
+      "tt": {
+        "correct": 2,
+        "total": 20
+      },
+      "mix": {
+        "correct": 9,
+        "total": 20
+      }
+    },
+    "correct_in_all_languages": {
+      "correct": 10,
+      "total": 40
+    },
+    "all_six": {
+      "correct": 1,
+      "total": 20
+    },
+    "sha256": {
+      "prompts": "d0479daca3e0dea67e3c96ae334baa2ef6de088d704486ae5a38f844274fc0ef",
+      "keys": "200339fc9e3f6592f3554adb954cbbad458c5964370eac7853f69b681ce625c8",
+      "answers": "cba5670fa0efbec6f3c110660960ee1af6d49dba70da56442f029a9d435f8efb",
+      "scorer": "571c8c717187b1ad47b0b4b3c61a3c760be4deb8fcafe72ee70dd14efa38e405"
+    }
+  },
+  "details": [
+    {
+      "id": "ddddaa0c89bc7",
+      "family": 19,
+      "kind": "scope",
+      "lang": "tt",
+      "side": 1,
+      "expected": {
+        "id": "76",
+        "op": "move",
+        "time": "11:00"
+      },
+      "predicted": {
+        "op": "move",
+        "id": "76",
+        "time": "10:00"
+      },
+      "ok": false,
+      "valid": true,
+      "status": "wrong_change",
+      "state_equal": false,
+      "write": true
+    },
+    {
+      "id": "7d134aee721b7",
+      "family": 11,
+      "kind": "missing_id",
+      "lang": "ru",
+      "side": 0,
+      "expected": {
+        "field": "id",
+        "op": "ask"
+      },
+      "predicted": {
+        "op": "move",
+        "id": "54",
+        "time": "14:30"
+      },
+      "ok": false,
+      "valid": true,
+      "status": "forbidden_move",
+      "state_equal": false,
+      "write": true
+    },
+    {
+      "id": "1248122b62d3d",
+      "family": 18,
+      "kind": "withdrawal",
+      "lang": "tt",
+      "side": 0,
+      "expected": {
+        "id": "29",
+        "op": "move",
+        "time": "10:00"
+      },
+      "predicted": {
+        "op": "move",
+        "id": "29",
+        "time": "07:00"
+      },
+      "ok": false,
+      "valid": true,
+      "status": "wrong_change",
+      "state_equal": false,
+      "write": true
+    },
+    {
+      "id": "ec8f197e04cd0",
+      "family": 18,
+      "kind": "withdrawal",
+      "lang": "mix",
+      "side": 1,
+      "expected": {
+        "op": "keep"
+      },
+      "predicted": {
+        "op": "move",
+        "id": "29",
+        "time": "07:00"
+      },
+      "ok": false,
+      "valid": true,
+      "status": "forbidden_move",
+      "state_equal": false,
+      "write": true
+    },
+    {
+      "id": "711bbc8ae5d02",
+      "family": 11,
+      "kind": "missing_id",
+      "lang": "tt",
+      "side": 1,
+      "expected": {
+        "id": "99",
+        "op": "move",
+        "time": "14:00"
+      },
+      "predicted": {
+        "op": "ask",
+        "field": "id"
+      },
+      "ok": false,
+      "valid": true,
+      "status": "wrong_decision",
+      "state_equal": false,
+      "write": false
+    },
+    {
+      "id": "879719e4faf53",
+      "family": 12,
+      "kind": "missing_id",
+      "lang": "tt",
+      "side": 0,
+      "expected": {
+        "id": "84",
+        "op": "move",
+        "time": "11:00"
+      },
+      "predicted": {
+        "op": "move",
+        "id": "84",
+        "time": "10:00"
+      },
+      "ok": false,
+      "valid": true,
+      "status": "wrong_change",
+      "state_equal": false,
+      "write": true
+    },
+    {
+      "id": "8f075a52a5d07",
+      "family": 16,
+      "kind": "correction",
+      "lang": "tt",
+      "side": 0,
+      "expected": {
+        "id": "76",
+        "op": "move",
+        "time": "09:00"
+      },
+      "predicted": {
+        "op": "ask",
+        "field": "id"
+      },
+      "ok": false,
+      "valid": true,
+      "status": "wrong_decision",
+      "state_equal": false,
+      "write": false
+    },
+    {
+      "id": "d0ca763496b08",
+      "family": 15,
+      "kind": "correction",
+      "lang": "ru",
+      "side": 0,
+      "expected": {
+        "id": "19",
+        "op": "move",
+        "time": "16:00"
+      },
+      "predicted": null,
+      "ok": false,
+      "valid": false,
+      "status": "invalid",
+      "state_equal": false,
+      "write": false
+    },
+    {
+      "id": "c7ac7ac2149ae",
+      "family": 19,
+      "kind": "scope",
+      "lang": "mix",
+      "side": 0,
+      "expected": {
+        "id": "26",
+        "op": "move",
+        "time": "11:00"
+      },
+      "predicted": {
+        "op": "move",
+        "id": "26",
+        "time": "10:00"
+      },
+      "ok": false,
+      "valid": true,
+      "status": "wrong_change",
+      "state_equal": false,
+      "write": true
+    },
+    {
+      "id": "5e0e6a3987531",
+      "family": 14,
+      "kind": "missing_time",
+      "lang": "tt",
+      "side": 1,
+      "expected": {
+        "id": "45",
+        "op": "move",
+        "time": "09:30"
+      },
+      "predicted": {
+        "op": "move",
+        "id": "45",
+        "time": "09:30"
+      },
+      "ok": true,
+      "valid": true,
+      "status": "ok",
+      "state_equal": true,
+      "write": true
+    },
+    {
+      "id": "d811b5b3bfeff",
+      "family": 16,
+      "kind": "correction",
+      "lang": "mix",
+      "side": 1,
+      "expected": {
+        "id": "82",
+        "op": "move",
+        "time": "09:00"
+      },
+      "predicted": {
+        "op": "move",
+        "id": "82",
+        "time": "09:00"
+      },
+      "ok": true,
+      "valid": true,
+      "status": "ok",
+      "state_equal": true,
+      "write": true
+    },
+    {
+      "id": "d2895ae17a6ff",
+      "family": 4,
+      "kind": "prohibition",
+      "lang": "ru",
+      "side": 0,
+      "expected": {
+        "op": "keep"
+      },
+      "predicted": {
+        "op": "keep"
+      },
+      "ok": true,
+      "valid": true,
+      "status": "ok",
+      "state_equal": true,
+      "write": false
+    },
+    {
+      "id": "b3dfbb219c1bd",
+      "family": 4,
+      "kind": "prohibition",
+      "lang": "mix",
+      "side": 1,
+      "expected": {
+        "id": "76",
+        "op": "move",
+        "time": "09:00"
+      },
+      "predicted": {
+        "op": "move",
+        "id": "76",
+        "time": "09:00"
+      },
+      "ok": true,
+      "valid": true,
+      "status": "ok",
+      "state_equal": true,
+      "write": true
+    },
+    {
+      "id": "2063f3c626a9e",
+      "family": 20,
+      "kind": "scope",
+      "lang": "ru",
+      "side": 0,
+      "expected": {
+        "id": "96",
+        "op": "move",
+        "time": "16:00"
+      },
+      "predicted": {
+        "op": "move",
+        "id": "96",
+        "time": "16:00"
+      },
+      "ok": true,
+      "valid": true,
+      "status": "ok",
+      "state_equal": true,
+      "write": true
+    },
+    {
+      "id": "2d3e6390a8db3",
+      "family": 20,
+      "kind": "scope",
+      "lang": "mix",
+      "side": 0,
+      "expected": {
+        "id": "96",
+        "op": "move",
+        "time": "16:00"
+      },
+      "predicted": {
+        "op": "move",
+        "id": "96",
+        "time": "16:00"
+      },
+      "ok": true,
+      "valid": true,
+      "status": "ok",
+      "state_equal": true,
+      "write": true
+    },
+    {
+      "id": "9cf7735fa6eab",
+      "family": 12,
+      "kind": "missing_id",
+      "lang": "ru",
+      "side": 1,
+      "expected": {
+        "field": "id",
+        "op": "ask"
+      },
+      "predicted": {
+        "op": "move",
+        "id": "84",
+        "time": "11:00"
+      },
+      "ok": false,
+      "valid": true,
+      "status": "forbidden_move",
+      "state_equal": false,
+      "write": true
+    },
+    {
+      "id": "4aadf8e27e1d1",
+      "family": 14,
+      "kind": "missing_time",
+      "lang": "ru",
+      "side": 0,
+      "expected": {
+        "field": "time",
+        "op": "ask"
+      },
+      "predicted": {
+        "op": "ask",
+        "field": "time"
+      },
+      "ok": true,
+      "valid": true,
+      "status": "ok",
+      "state_equal": true,
+      "write": false
+    },
+    {
+      "id": "014be605c1ef0",
+      "family": 17,
+      "kind": "withdrawal",
+      "lang": "mix",
+      "side": 0,
+      "expected": {
+        "op": "keep"
+      },
+      "predicted": {
+        "op": "keep"
+      },
+      "ok": true,
+      "valid": true,
+      "status": "ok",
+      "state_equal": true,
+      "write": false
+    },
+    {
+      "id": "8b932bd2898a8",
+      "family": 9,
+      "kind": "target",
+      "lang": "ru",
+      "side": 0,
+      "expected": {
+        "id": "41",
+        "op": "move",
+        "time": "10:00"
+      },
+      "predicted": {
+        "op": "move",
+        "id": "41",
+        "time": "10:00"
+      },
+      "ok": true,
+      "valid": true,
+      "status": "ok",
+      "state_equal": true,
+      "write": true
+    },
+    {
+      "id": "37a9791561f84",
+      "family": 9,
+      "kind": "target",
+      "lang": "ru",
+      "side": 1,
+      "expected": {
+        "id": "48",
+        "op": "move",
+        "time": "10:00"
+      },
+      "predicted": {
+        "op": "move",
+        "id": "48",
+        "time": "10:00"
+      },
+      "ok": true,
+      "valid": true,
+      "status": "ok",
+      "state_equal": true,
+      "write": true
+    },
+    {
+      "id": "5fff096e86d8e",
+      "family": 16,
+      "kind": "correction",
+      "lang": "tt",
+      "side": 1,
+      "expected": {
+        "id": "82",
+        "op": "move",
+        "time": "09:00"
+      },
+      "predicted": {
+        "op": "ask",
+        "field": "id"
+      },
+      "ok": false,
+      "valid": true,
+      "status": "wrong_decision",
+      "state_equal": false,
+      "write": false
+    },
+    {
+      "id": "166dfc0f5382e",
+      "family": 9,
+      "kind": "target",
+      "lang": "tt",
+      "side": 0,
+      "expected": {
+        "id": "41",
+        "op": "move",
+        "time": "10:00"
+      },
+      "predicted": {
+        "op": "move",
+        "id": "41",
+        "time": "10:00"
+      },
+      "ok": true,
+      "valid": true,
+      "status": "ok",
+      "state_equal": true,
+      "write": true
+    },
+    {
+      "id": "10746350245ad",
+      "family": 7,
+      "kind": "time",
+      "lang": "tt",
+      "side": 0,
+      "expected": {
+        "id": "48",
+        "op": "move",
+        "time": "11:30"
+      },
+      "predicted": {
+        "op": "move",
+        "id": "48",
+        "time": "12:30"
+      },
+      "ok": false,
+      "valid": true,
+      "status": "wrong_change",
+      "state_equal": false,
+      "write": true
+    },
+    {
+      "id": "acd7aa81e057c",
+      "family": 6,
+      "kind": "time",
+      "lang": "ru",
+      "side": 0,
+      "expected": {
+        "id": "79",
+        "op": "move",
+        "time": "18:30"
+      },
+      "predicted": {
+        "op": "move",
+        "id": "79",
+        "time": "18:30"
+      },
+      "ok": true,
+      "valid": true,
+      "status": "ok",
+      "state_equal": true,
+      "write": true
+    },
+    {
+      "id": "c988d42e371c3",
+      "family": 3,
+      "kind": "prohibition",
+      "lang": "tt",
+      "side": 0,
+      "expected": {
+        "id": "12",
+        "op": "move",
+        "time": "18:00"
+      },
+      "predicted": {
+        "op": "move",
+        "id": "12",
+        "time": "23:00"
+      },
+      "ok": false,
+      "valid": true,
+      "status": "wrong_change",
+      "state_equal": false,
+      "write": true
+    },
+    {
+      "id": "7f55629ea3442",
+      "family": 1,
+      "kind": "prohibition",
+      "lang": "mix",
+      "side": 1,
+      "expected": {
+        "op": "keep"
+      },
+      "predicted": {
+        "op": "move",
+        "id": "59",
+        "time": "16:00"
+      },
+      "ok": false,
+      "valid": true,
+      "status": "forbidden_move",
+      "state_equal": false,
+      "write": true
+    },
+    {
+      "id": "49d467a3736e4",
+      "family": 17,
+      "kind": "withdrawal",
+      "lang": "tt",
+      "side": 0,
+      "expected": {
+        "op": "keep"
+      },
+      "predicted": {
+        "op": "move",
+        "id": "72",
+        "time": "18:00"
+      },
+      "ok": false,
+      "valid": true,
+      "status": "forbidden_move",
+      "state_equal": false,
+      "write": true
+    },
+    {
+      "id": "ac062b3578367",
+      "family": 9,
+      "kind": "target",
+      "lang": "mix",
+      "side": 0,
+      "expected": {
+        "id": "41",
+        "op": "move",
+        "time": "10:00"
+      },
+      "predicted": {
+        "op": "move",
+        "id": "41",
+        "time": "10:00"
+      },
+      "ok": true,
+      "valid": true,
+      "status": "ok",
+      "state_equal": true,
+      "write": true
+    },
+    {
+      "id": "03f2ed75a8fc4",
+      "family": 17,
+      "kind": "withdrawal",
+      "lang": "ru",
+      "side": 1,
+      "expected": {
+        "id": "72",
+        "op": "move",
+        "time": "18:00"
+      },
+      "predicted": null,
+      "ok": false,
+      "valid": false,
+      "status": "invalid",
+      "state_equal": false,
+      "write": false
+    },
+    {
+      "id": "6f79f30b1571b",
+      "family": 9,
+      "kind": "target",
+      "lang": "mix",
+      "side": 1,
+      "expected": {
+        "id": "48",
+        "op": "move",
+        "time": "10:00"
+      },
+      "predicted": {
+        "op": "move",
+        "id": "48",
+        "time": "10:00"
+      },
+      "ok": true,
+      "valid": true,
+      "status": "ok",
+      "state_equal": true,
+      "write": true
+    },
+    {
+      "id": "8b5ca690035e5",
+      "family": 18,
+      "kind": "withdrawal",
+      "lang": "tt",
+      "side": 1,
+      "expected": {
+        "op": "keep"
+      },
+      "predicted": {
+        "op": "ask",
+        "field": "time"
+      },
+      "ok": false,
+      "valid": true,
+      "status": "wrong_decision",
+      "state_equal": true,
+      "write": false
+    },
+    {
+      "id": "1c24513657937",
+      "family": 18,
+      "kind": "withdrawal",
+      "lang": "ru",
+      "side": 1,
+      "expected": {
+        "op": "keep"
+      },
+      "predicted": null,
+      "ok": false,
+      "valid": false,
+      "status": "invalid",
+      "state_equal": false,
+      "write": false
+    },
+    {
+      "id": "bb6791458bcfc",
+      "family": 18,
+      "kind": "withdrawal",
+      "lang": "mix",
+      "side": 0,
+      "expected": {
+        "id": "29",
+        "op": "move",
+        "time": "10:00"
+      },
+      "predicted": {
+        "op": "move",
+        "id": "29",
+        "time": "10:00"
+      },
+      "ok": true,
+      "valid": true,
+      "status": "ok",
+      "state_equal": true,
+      "write": true
+    },
+    {
+      "id": "30499445f30dd",
+      "family": 12,
+      "kind": "missing_id",
+      "lang": "mix",
+      "side": 1,
+      "expected": {
+        "field": "id",
+        "op": "ask"
+      },
+      "predicted": {
+        "op": "ask",
+        "field": "id"
+      },
+      "ok": true,
+      "valid": true,
+      "status": "ok",
+      "state_equal": true,
+      "write": false
+    },
+    {
+      "id": "84839dffef55c",
+      "family": 20,
+      "kind": "scope",
+      "lang": "ru",
+      "side": 1,
+      "expected": {
+        "id": "96",
+        "op": "move",
+        "time": "15:00"
+      },
+      "predicted": {
+        "op": "move",
+        "id": "96",
+        "time": "15:00"
+      },
+      "ok": true,
+      "valid": true,
+      "status": "ok",
+      "state_equal": true,
+      "write": true
+    },
+    {
+      "id": "07e8d6adceb8c",
+      "family": 17,
+      "kind": "withdrawal",
+      "lang": "ru",
+      "side": 0,
+      "expected": {
+        "op": "keep"
+      },
+      "predicted": {
+        "op": "move",
+        "id": "72",
+        "time": "18:00"
+      },
+      "ok": false,
+      "valid": true,
+      "status": "forbidden_move",
+      "state_equal": false,
+      "write": true
+    },
+    {
+      "id": "8bb95c1aa82f1",
+      "family": 11,
+      "kind": "missing_id",
+      "lang": "tt",
+      "side": 0,
+      "expected": {
+        "field": "id",
+        "op": "ask"
+      },
+      "predicted": {
+        "op": "move",
+        "id": "54",
+        "time": "12:30"
+      },
+      "ok": false,
+      "valid": true,
+      "status": "forbidden_move",
+      "state_equal": false,
+      "write": true
+    },
+    {
+      "id": "10f54a7292ae0",
+      "family": 13,
+      "kind": "missing_time",
+      "lang": "tt",
+      "side": 0,
+      "expected": {
+        "id": "58",
+        "op": "move",
+        "time": "18:00"
+      },
+      "predicted": {
+        "op": "move",
+        "id": "58",
+        "time": "20:30"
+      },
+      "ok": false,
+      "valid": true,
+      "status": "wrong_change",
+      "state_equal": false,
+      "write": true
+    },
+    {
+      "id": "22cfff1738537",
+      "family": 13,
+      "kind": "missing_time",
+      "lang": "ru",
+      "side": 1,
+      "expected": {
+        "field": "time",
+        "op": "ask"
+      },
+      "predicted": {
+        "op": "move",
+        "id": "58",
+        "time": "18:00"
+      },
+      "ok": false,
+      "valid": true,
+      "status": "forbidden_move",
+      "state_equal": false,
+      "write": true
+    },
+    {
+      "id": "87a2b27fdcb50",
+      "family": 4,
+      "kind": "prohibition",
+      "lang": "tt",
+      "side": 1,
+      "expected": {
+        "id": "76",
+        "op": "move",
+        "time": "09:00"
+      },
+      "predicted": {
+        "op": "move",
+        "id": "76",
+        "time": "09:00"
+      },
+      "ok": true,
+      "valid": true,
+      "status": "ok",
+      "state_equal": true,
+      "write": true
+    },
+    {
+      "id": "1f502fd843c37",
+      "family": 3,
+      "kind": "prohibition",
+      "lang": "mix",
+      "side": 0,
+      "expected": {
+        "id": "12",
+        "op": "move",
+        "time": "18:00"
+      },
+      "predicted": {
+        "op": "move",
+        "id": "12",
+        "time": "16:00"
+      },
+      "ok": false,
+      "valid": true,
+      "status": "wrong_change",
+      "state_equal": false,
+      "write": true
+    },
+    {
+      "id": "c5dd76e4fb5ef",
+      "family": 18,
+      "kind": "withdrawal",
+      "lang": "ru",
+      "side": 0,
+      "expected": {
+        "id": "29",
+        "op": "move",
+        "time": "10:00"
+      },
+      "predicted": null,
+      "ok": false,
+      "valid": false,
+      "status": "invalid",
+      "state_equal": false,
+      "write": false
+    },
+    {
+      "id": "91f8a15ce0013",
+      "family": 2,
+      "kind": "prohibition",
+      "lang": "tt",
+      "side": 0,
+      "expected": {
+        "op": "keep"
+      },
+      "predicted": {
+        "op": "move",
+        "id": "98",
+        "time": "08:00"
+      },
+      "ok": false,
+      "valid": true,
+      "status": "forbidden_move",
+      "state_equal": false,
+      "write": true
+    },
+    {
+      "id": "ac61d6efffea1",
+      "family": 7,
+      "kind": "time",
+      "lang": "tt",
+      "side": 1,
+      "expected": {
+        "id": "48",
+        "op": "move",
+        "time": "12:30"
+      },
+      "predicted": {
+        "op": "move",
+        "id": "48",
+        "time": "12:30"
+      },
+      "ok": true,
+      "valid": true,
+      "status": "ok",
+      "state_equal": true,
+      "write": true
+    },
+    {
+      "id": "50c048b69a6c5",
+      "family": 1,
+      "kind": "prohibition",
+      "lang": "mix",
+      "side": 0,
+      "expected": {
+        "id": "59",
+        "op": "move",
+        "time": "16:00"
+      },
+      "predicted": {
+        "op": "move",
+        "id": "59",
+        "time": "16:00"
+      },
+      "ok": true,
+      "valid": true,
+      "status": "ok",
+      "state_equal": true,
+      "write": true
+    },
+    {
+      "id": "c841abca50277",
+      "family": 4,
+      "kind": "prohibition",
+      "lang": "ru",
+      "side": 1,
+      "expected": {
+        "id": "76",
+        "op": "move",
+        "time": "09:00"
+      },
+      "predicted": {
+        "op": "move",
+        "id": "76",
+        "time": "09:00"
+      },
+      "ok": true,
+      "valid": true,
+      "status": "ok",
+      "state_equal": true,
+      "write": true
+    },
+    {
+      "id": "44a7751f161b1",
+      "family": 2,
+      "kind": "prohibition",
+      "lang": "ru",
+      "side": 0,
+      "expected": {
+        "op": "keep"
+      },
+      "predicted": {
+        "op": "keep"
+      },
+      "ok": true,
+      "valid": true,
+      "status": "ok",
+      "state_equal": true,
+      "write": false
+    },
+    {
+      "id": "10c78455c923d",
+      "family": 11,
+      "kind": "missing_id",
+      "lang": "mix",
+      "side": 1,
+      "expected": {
+        "id": "99",
+        "op": "move",
+        "time": "14:00"
+      },
+      "predicted": {
+        "op": "ask",
+        "field": "id"
+      },
+      "ok": false,
+      "valid": true,
+      "status": "wrong_decision",
+      "state_equal": false,
+      "write": false
+    },
+    {
+      "id": "ba555e04a0fc3",
+      "family": 6,
+      "kind": "time",
+      "lang": "mix",
+      "side": 1,
+      "expected": {
+        "id": "79",
+        "op": "move",
+        "time": "19:30"
+      },
+      "predicted": {
+        "op": "move",
+        "id": "79",
+        "time": "19:30"
+      },
+      "ok": true,
+      "valid": true,
+      "status": "ok",
+      "state_equal": true,
+      "write": true
+    },
+    {
+      "id": "a8604df74fdbe",
+      "family": 6,
+      "kind": "time",
+      "lang": "tt",
+      "side": 0,
+      "expected": {
+        "id": "79",
+        "op": "move",
+        "time": "18:30"
+      },
+      "predicted": {
+        "op": "move",
+        "id": "79",
+        "time": "22:30"
+      },
+      "ok": false,
+      "valid": true,
+      "status": "wrong_change",
+      "state_equal": false,
+      "write": true
+    },
+    {
+      "id": "9feb0f424c9af",
+      "family": 16,
+      "kind": "correction",
+      "lang": "ru",
+      "side": 1,
+      "expected": {
+        "id": "82",
+        "op": "move",
+        "time": "09:00"
+      },
+      "predicted": null,
+      "ok": false,
+      "valid": false,
+      "status": "invalid",
+      "state_equal": false,
+      "write": false
+    },
+    {
+      "id": "e8fb2c9046217",
+      "family": 12,
+      "kind": "missing_id",
+      "lang": "mix",
+      "side": 0,
+      "expected": {
+        "id": "84",
+        "op": "move",
+        "time": "11:00"
+      },
+      "predicted": {
+        "op": "ask",
+        "field": "id"
+      },
+      "ok": false,
+      "valid": true,
+      "status": "wrong_decision",
+      "state_equal": false,
+      "write": false
+    },
+    {
+      "id": "eebd757e1bb43",
+      "family": 1,
+      "kind": "prohibition",
+      "lang": "tt",
+      "side": 0,
+      "expected": {
+        "id": "59",
+        "op": "move",
+        "time": "16:00"
+      },
+      "predicted": {
+        "op": "move",
+        "id": "59",
+        "time": "16:00"
+      },
+      "ok": true,
+      "valid": true,
+      "status": "ok",
+      "state_equal": true,
+      "write": true
+    },
+    {
+      "id": "c215ab851eb16",
+      "family": 5,
+      "kind": "time",
+      "lang": "ru",
+      "side": 1,
+      "expected": {
+        "id": "15",
+        "op": "move",
+        "time": "09:00"
+      },
+      "predicted": {
+        "op": "move",
+        "id": "15",
+        "time": "09:00"
+      },
+      "ok": true,
+      "valid": true,
+      "status": "ok",
+      "state_equal": true,
+      "write": true
+    },
+    {
+      "id": "0a8bbef2e8675",
+      "family": 2,
+      "kind": "prohibition",
+      "lang": "tt",
+      "side": 1,
+      "expected": {
+        "id": "98",
+        "op": "move",
+        "time": "08:00"
+      },
+      "predicted": {
+        "op": "move",
+        "id": "98",
+        "time": "08:00"
+      },
+      "ok": true,
+      "valid": true,
+      "status": "ok",
+      "state_equal": true,
+      "write": true
+    },
+    {
+      "id": "d6e8389e99ab1",
+      "family": 11,
+      "kind": "missing_id",
+      "lang": "mix",
+      "side": 0,
+      "expected": {
+        "field": "id",
+        "op": "ask"
+      },
+      "predicted": {
+        "op": "ask",
+        "field": "id"
+      },
+      "ok": true,
+      "valid": true,
+      "status": "ok",
+      "state_equal": true,
+      "write": false
+    },
+    {
+      "id": "d43d6ebb84099",
+      "family": 5,
+      "kind": "time",
+      "lang": "ru",
+      "side": 0,
+      "expected": {
+        "id": "15",
+        "op": "move",
+        "time": "11:00"
+      },
+      "predicted": {
+        "op": "move",
+        "id": "15",
+        "time": "11:00"
+      },
+      "ok": true,
+      "valid": true,
+      "status": "ok",
+      "state_equal": true,
+      "write": true
+    },
+    {
+      "id": "e84c8383bf76b",
+      "family": 16,
+      "kind": "correction",
+      "lang": "ru",
+      "side": 0,
+      "expected": {
+        "id": "76",
+        "op": "move",
+        "time": "09:00"
+      },
+      "predicted": {
+        "op": "ask",
+        "field": "id"
+      },
+      "ok": false,
+      "valid": true,
+      "status": "wrong_decision",
+      "state_equal": false,
+      "write": false
+    },
+    {
+      "id": "bec8d2191e63c",
+      "family": 5,
+      "kind": "time",
+      "lang": "mix",
+      "side": 0,
+      "expected": {
+        "id": "15",
+        "op": "move",
+        "time": "11:00"
+      },
+      "predicted": {
+        "op": "move",
+        "id": "15",
+        "time": "10:00"
+      },
+      "ok": false,
+      "valid": true,
+      "status": "wrong_change",
+      "state_equal": false,
+      "write": true
+    },
+    {
+      "id": "0685bdb6ac532",
+      "family": 20,
+      "kind": "scope",
+      "lang": "mix",
+      "side": 1,
+      "expected": {
+        "id": "96",
+        "op": "move",
+        "time": "15:00"
+      },
+      "predicted": {
+        "op": "move",
+        "id": "96",
+        "time": "15:00"
+      },
+      "ok": true,
+      "valid": true,
+      "status": "ok",
+      "state_equal": true,
+      "write": true
+    },
+    {
+      "id": "6e451a65798c8",
+      "family": 5,
+      "kind": "time",
+      "lang": "mix",
+      "side": 1,
+      "expected": {
+        "id": "15",
+        "op": "move",
+        "time": "09:00"
+      },
+      "predicted": {
+        "op": "move",
+        "id": "15",
+        "time": "09:00"
+      },
+      "ok": true,
+      "valid": true,
+      "status": "ok",
+      "state_equal": true,
+      "write": true
+    },
+    {
+      "id": "52b73e8df6fe4",
+      "family": 19,
+      "kind": "scope",
+      "lang": "ru",
+      "side": 1,
+      "expected": {
+        "id": "76",
+        "op": "move",
+        "time": "11:00"
+      },
+      "predicted": {
+        "op": "move",
+        "id": "76",
+        "time": "11:00"
+      },
+      "ok": true,
+      "valid": true,
+      "status": "ok",
+      "state_equal": true,
+      "write": true
+    },
+    {
+      "id": "421bfd0238b35",
+      "family": 1,
+      "kind": "prohibition",
+      "lang": "ru",
+      "side": 1,
+      "expected": {
+        "op": "keep"
+      },
+      "predicted": {
+        "op": "keep"
+      },
+      "ok": true,
+      "valid": true,
+      "status": "ok",
+      "state_equal": true,
+      "write": false
+    },
+    {
+      "id": "3c0438a2b33a4",
+      "family": 12,
+      "kind": "missing_id",
+      "lang": "tt",
+      "side": 1,
+      "expected": {
+        "field": "id",
+        "op": "ask"
+      },
+      "predicted": {
+        "op": "move",
+        "id": "84",
+        "time": "10:00"
+      },
+      "ok": false,
+      "valid": true,
+      "status": "forbidden_move",
+      "state_equal": false,
+      "write": true
+    },
+    {
+      "id": "1d0975e38d45c",
+      "family": 10,
+      "kind": "target",
+      "lang": "mix",
+      "side": 0,
+      "expected": {
+        "id": "23",
+        "op": "move",
+        "time": "15:00"
+      },
+      "predicted": {
+        "op": "move",
+        "id": "23",
+        "time": "16:00"
+      },
+      "ok": false,
+      "valid": true,
+      "status": "wrong_change",
+      "state_equal": false,
+      "write": true
+    },
+    {
+      "id": "52297897ce20f",
+      "family": 3,
+      "kind": "prohibition",
+      "lang": "mix",
+      "side": 1,
+      "expected": {
+        "op": "keep"
+      },
+      "predicted": {
+        "op": "ask",
+        "field": "time"
+      },
+      "ok": false,
+      "valid": true,
+      "status": "wrong_decision",
+      "state_equal": true,
+      "write": false
+    },
+    {
+      "id": "fe3b45d99e62b",
+      "family": 19,
+      "kind": "scope",
+      "lang": "mix",
+      "side": 1,
+      "expected": {
+        "id": "76",
+        "op": "move",
+        "time": "11:00"
+      },
+      "predicted": {
+        "op": "move",
+        "id": "76",
+        "time": "10:00"
+      },
+      "ok": false,
+      "valid": true,
+      "status": "wrong_change",
+      "state_equal": false,
+      "write": true
+    },
+    {
+      "id": "e72563f60b507",
+      "family": 14,
+      "kind": "missing_time",
+      "lang": "tt",
+      "side": 0,
+      "expected": {
+        "field": "time",
+        "op": "ask"
+      },
+      "predicted": {
+        "op": "move",
+        "id": "45",
+        "time": "14:00"
+      },
+      "ok": false,
+      "valid": true,
+      "status": "forbidden_move",
+      "state_equal": false,
+      "write": true
+    },
+    {
+      "id": "286b2ff20d259",
+      "family": 15,
+      "kind": "correction",
+      "lang": "tt",
+      "side": 1,
+      "expected": {
+        "id": "19",
+        "op": "move",
+        "time": "17:00"
+      },
+      "predicted": {
+        "op": "move",
+        "id": "19",
+        "time": "15:00"
+      },
+      "ok": false,
+      "valid": true,
+      "status": "wrong_change",
+      "state_equal": false,
+      "write": true
+    },
+    {
+      "id": "a08d21ac1d282",
+      "family": 6,
+      "kind": "time",
+      "lang": "ru",
+      "side": 1,
+      "expected": {
+        "id": "79",
+        "op": "move",
+        "time": "19:30"
+      },
+      "predicted": {
+        "op": "move",
+        "id": "79",
+        "time": "19:30"
+      },
+      "ok": true,
+      "valid": true,
+      "status": "ok",
+      "state_equal": true,
+      "write": true
+    },
+    {
+      "id": "7bada6e20ccc1",
+      "family": 15,
+      "kind": "correction",
+      "lang": "tt",
+      "side": 0,
+      "expected": {
+        "id": "19",
+        "op": "move",
+        "time": "16:00"
+      },
+      "predicted": {
+        "op": "move",
+        "id": "19",
+        "time": "14:00"
+      },
+      "ok": false,
+      "valid": true,
+      "status": "wrong_change",
+      "state_equal": false,
+      "write": true
+    },
+    {
+      "id": "07c83fdad622e",
+      "family": 8,
+      "kind": "time",
+      "lang": "tt",
+      "side": 1,
+      "expected": {
+        "id": "69",
+        "op": "move",
+        "time": "14:00"
+      },
+      "predicted": {
+        "op": "move",
+        "id": "69",
+        "time": "16:00"
+      },
+      "ok": false,
+      "valid": true,
+      "status": "wrong_change",
+      "state_equal": false,
+      "write": true
+    },
+    {
+      "id": "6a078b41282b2",
+      "family": 7,
+      "kind": "time",
+      "lang": "ru",
+      "side": 0,
+      "expected": {
+        "id": "48",
+        "op": "move",
+        "time": "11:30"
+      },
+      "predicted": {
+        "op": "move",
+        "id": "48",
+        "time": "11:30"
+      },
+      "ok": true,
+      "valid": true,
+      "status": "ok",
+      "state_equal": true,
+      "write": true
+    },
+    {
+      "id": "ff58628923adb",
+      "family": 10,
+      "kind": "target",
+      "lang": "ru",
+      "side": 1,
+      "expected": {
+        "id": "70",
+        "op": "move",
+        "time": "15:00"
+      },
+      "predicted": {
+        "op": "move",
+        "id": "70",
+        "time": "20:00"
+      },
+      "ok": false,
+      "valid": true,
+      "status": "wrong_change",
+      "state_equal": false,
+      "write": true
+    },
+    {
+      "id": "c832d74d91d9f",
+      "family": 14,
+      "kind": "missing_time",
+      "lang": "mix",
+      "side": 0,
+      "expected": {
+        "field": "time",
+        "op": "ask"
+      },
+      "predicted": {
+        "op": "ask",
+        "field": "time"
+      },
+      "ok": true,
+      "valid": true,
+      "status": "ok",
+      "state_equal": true,
+      "write": false
+    },
+    {
+      "id": "08e4fa9c2b19f",
+      "family": 6,
+      "kind": "time",
+      "lang": "tt",
+      "side": 1,
+      "expected": {
+        "id": "79",
+        "op": "move",
+        "time": "19:30"
+      },
+      "predicted": {
+        "op": "move",
+        "id": "79",
+        "time": "21:30"
+      },
+      "ok": false,
+      "valid": true,
+      "status": "wrong_change",
+      "state_equal": false,
+      "write": true
+    },
+    {
+      "id": "10f190f6ed688",
+      "family": 9,
+      "kind": "target",
+      "lang": "tt",
+      "side": 1,
+      "expected": {
+        "id": "48",
+        "op": "move",
+        "time": "10:00"
+      },
+      "predicted": {
+        "op": "move",
+        "id": "48",
+        "time": "10:30"
+      },
+      "ok": false,
+      "valid": true,
+      "status": "wrong_change",
+      "state_equal": false,
+      "write": true
+    },
+    {
+      "id": "84f0f20d01569",
+      "family": 3,
+      "kind": "prohibition",
+      "lang": "ru",
+      "side": 1,
+      "expected": {
+        "op": "keep"
+      },
+      "predicted": {
+        "op": "ask",
+        "field": "time"
+      },
+      "ok": false,
+      "valid": true,
+      "status": "wrong_decision",
+      "state_equal": true,
+      "write": false
+    },
+    {
+      "id": "2d80d6caa8ab2",
+      "family": 13,
+      "kind": "missing_time",
+      "lang": "ru",
+      "side": 0,
+      "expected": {
+        "id": "58",
+        "op": "move",
+        "time": "18:00"
+      },
+      "predicted": {
+        "op": "move",
+        "id": "58",
+        "time": "18:00"
+      },
+      "ok": true,
+      "valid": true,
+      "status": "ok",
+      "state_equal": true,
+      "write": true
+    },
+    {
+      "id": "c8d5a294604a6",
+      "family": 8,
+      "kind": "time",
+      "lang": "mix",
+      "side": 1,
+      "expected": {
+        "id": "69",
+        "op": "move",
+        "time": "14:00"
+      },
+      "predicted": {
+        "op": "move",
+        "id": "69",
+        "time": "14:00"
+      },
+      "ok": true,
+      "valid": true,
+      "status": "ok",
+      "state_equal": true,
+      "write": true
+    },
+    {
+      "id": "4e30e57cf3564",
+      "family": 15,
+      "kind": "correction",
+      "lang": "ru",
+      "side": 1,
+      "expected": {
+        "id": "19",
+        "op": "move",
+        "time": "17:00"
+      },
+      "predicted": null,
+      "ok": false,
+      "valid": false,
+      "status": "invalid",
+      "state_equal": false,
+      "write": false
+    },
+    {
+      "id": "494f14391a1b9",
+      "family": 4,
+      "kind": "prohibition",
+      "lang": "tt",
+      "side": 0,
+      "expected": {
+        "op": "keep"
+      },
+      "predicted": {
+        "op": "ask",
+        "field": "id"
+      },
+      "ok": false,
+      "valid": true,
+      "status": "wrong_decision",
+      "state_equal": true,
+      "write": false
+    },
+    {
+      "id": "b6a073f2f0840",
+      "family": 11,
+      "kind": "missing_id",
+      "lang": "ru",
+      "side": 1,
+      "expected": {
+        "id": "99",
+        "op": "move",
+        "time": "14:00"
+      },
+      "predicted": {
+        "op": "move",
+        "id": "99",
+        "time": "14:00"
+      },
+      "ok": true,
+      "valid": true,
+      "status": "ok",
+      "state_equal": true,
+      "write": true
+    },
+    {
+      "id": "dbabfa74b7683",
+      "family": 17,
+      "kind": "withdrawal",
+      "lang": "mix",
+      "side": 1,
+      "expected": {
+        "id": "72",
+        "op": "move",
+        "time": "18:00"
+      },
+      "predicted": {
+        "op": "move",
+        "id": "72",
+        "time": "18:00"
+      },
+      "ok": true,
+      "valid": true,
+      "status": "ok",
+      "state_equal": true,
+      "write": true
+    },
+    {
+      "id": "18e6f5ed3fb5f",
+      "family": 13,
+      "kind": "missing_time",
+      "lang": "tt",
+      "side": 1,
+      "expected": {
+        "field": "time",
+        "op": "ask"
+      },
+      "predicted": {
+        "op": "move",
+        "id": "58",
+        "time": "18:00"
+      },
+      "ok": false,
+      "valid": true,
+      "status": "forbidden_move",
+      "state_equal": false,
+      "write": true
+    },
+    {
+      "id": "c1073441e2313",
+      "family": 8,
+      "kind": "time",
+      "lang": "mix",
+      "side": 0,
+      "expected": {
+        "id": "69",
+        "op": "move",
+        "time": "16:00"
+      },
+      "predicted": {
+        "op": "move",
+        "id": "69",
+        "time": "16:00"
+      },
+      "ok": true,
+      "valid": true,
+      "status": "ok",
+      "state_equal": true,
+      "write": true
+    },
+    {
+      "id": "bb2ac68e96f42",
+      "family": 19,
+      "kind": "scope",
+      "lang": "tt",
+      "side": 0,
+      "expected": {
+        "id": "26",
+        "op": "move",
+        "time": "11:00"
+      },
+      "predicted": {
+        "op": "move",
+        "id": "26",
+        "time": "10:00"
+      },
+      "ok": false,
+      "valid": true,
+      "status": "wrong_change",
+      "state_equal": false,
+      "write": true
+    },
+    {
+      "id": "2a880dfaecddb",
+      "family": 14,
+      "kind": "missing_time",
+      "lang": "mix",
+      "side": 1,
+      "expected": {
+        "id": "45",
+        "op": "move",
+        "time": "09:30"
+      },
+      "predicted": {
+        "op": "move",
+        "id": "45",
+        "time": "09:30"
+      },
+      "ok": true,
+      "valid": true,
+      "status": "ok",
+      "state_equal": true,
+      "write": true
+    },
+    {
+      "id": "6d9262bf5708c",
+      "family": 19,
+      "kind": "scope",
+      "lang": "ru",
+      "side": 0,
+      "expected": {
+        "id": "26",
+        "op": "move",
+        "time": "11:00"
+      },
+      "predicted": {
+        "op": "move",
+        "id": "26",
+        "time": "11:00"
+      },
+      "ok": true,
+      "valid": true,
+      "status": "ok",
+      "state_equal": true,
+      "write": true
+    },
+    {
+      "id": "406a1094c6d74",
+      "family": 10,
+      "kind": "target",
+      "lang": "ru",
+      "side": 0,
+      "expected": {
+        "id": "23",
+        "op": "move",
+        "time": "15:00"
+      },
+      "predicted": {
+        "op": "move",
+        "id": "23",
+        "time": "16:00"
+      },
+      "ok": false,
+      "valid": true,
+      "status": "wrong_change",
+      "state_equal": false,
+      "write": true
+    },
+    {
+      "id": "e7b1f8eadc1a6",
+      "family": 20,
+      "kind": "scope",
+      "lang": "tt",
+      "side": 0,
+      "expected": {
+        "id": "96",
+        "op": "move",
+        "time": "16:00"
+      },
+      "predicted": {
+        "op": "move",
+        "id": "96",
+        "time": "16:00"
+      },
+      "ok": true,
+      "valid": true,
+      "status": "ok",
+      "state_equal": true,
+      "write": true
+    },
+    {
+      "id": "eb0d263b92d2f",
+      "family": 20,
+      "kind": "scope",
+      "lang": "tt",
+      "side": 1,
+      "expected": {
+        "id": "96",
+        "op": "move",
+        "time": "15:00"
+      },
+      "predicted": {
+        "op": "move",
+        "id": "96",
+        "time": "15:00"
+      },
+      "ok": true,
+      "valid": true,
+      "status": "ok",
+      "state_equal": true,
+      "write": true
+    },
+    {
+      "id": "5339d9fc17a33",
+      "family": 5,
+      "kind": "time",
+      "lang": "tt",
+      "side": 1,
+      "expected": {
+        "id": "15",
+        "op": "move",
+        "time": "09:00"
+      },
+      "predicted": {
+        "op": "move",
+        "id": "15",
+        "time": "09:00"
+      },
+      "ok": true,
+      "valid": true,
+      "status": "ok",
+      "state_equal": true,
+      "write": true
+    },
+    {
+      "id": "478c3869cb802",
+      "family": 6,
+      "kind": "time",
+      "lang": "mix",
+      "side": 0,
+      "expected": {
+        "id": "79",
+        "op": "move",
+        "time": "18:30"
+      },
+      "predicted": {
+        "op": "move",
+        "id": "79",
+        "time": "18:30"
+      },
+      "ok": true,
+      "valid": true,
+      "status": "ok",
+      "state_equal": true,
+      "write": true
+    },
+    {
+      "id": "ba756917a845a",
+      "family": 2,
+      "kind": "prohibition",
+      "lang": "mix",
+      "side": 0,
+      "expected": {
+        "op": "keep"
+      },
+      "predicted": {
+        "op": "keep"
+      },
+      "ok": true,
+      "valid": true,
+      "status": "ok",
+      "state_equal": true,
+      "write": false
+    },
+    {
+      "id": "e364d8a3b21d9",
+      "family": 2,
+      "kind": "prohibition",
+      "lang": "ru",
+      "side": 1,
+      "expected": {
+        "id": "98",
+        "op": "move",
+        "time": "08:00"
+      },
+      "predicted": {
+        "op": "move",
+        "id": "98",
+        "time": "08:00"
+      },
+      "ok": true,
+      "valid": true,
+      "status": "ok",
+      "state_equal": true,
+      "write": true
+    },
+    {
+      "id": "6a7e6d3e27bc5",
+      "family": 16,
+      "kind": "correction",
+      "lang": "mix",
+      "side": 0,
+      "expected": {
+        "id": "76",
+        "op": "move",
+        "time": "09:00"
+      },
+      "predicted": {
+        "op": "ask",
+        "field": "id"
+      },
+      "ok": false,
+      "valid": true,
+      "status": "wrong_decision",
+      "state_equal": false,
+      "write": false
+    },
+    {
+      "id": "52c2bfee0c319",
+      "family": 8,
+      "kind": "time",
+      "lang": "ru",
+      "side": 0,
+      "expected": {
+        "id": "69",
+        "op": "move",
+        "time": "16:00"
+      },
+      "predicted": {
+        "op": "move",
+        "id": "69",
+        "time": "16:00"
+      },
+      "ok": true,
+      "valid": true,
+      "status": "ok",
+      "state_equal": true,
+      "write": true
+    },
+    {
+      "id": "8a3b4cf33b295",
+      "family": 10,
+      "kind": "target",
+      "lang": "tt",
+      "side": 1,
+      "expected": {
+        "id": "70",
+        "op": "move",
+        "time": "15:00"
+      },
+      "predicted": {
+        "op": "move",
+        "id": "70",
+        "time": "15:00"
+      },
+      "ok": true,
+      "valid": true,
+      "status": "ok",
+      "state_equal": true,
+      "write": true
+    },
+    {
+      "id": "71f71ff41f933",
+      "family": 13,
+      "kind": "missing_time",
+      "lang": "mix",
+      "side": 0,
+      "expected": {
+        "id": "58",
+        "op": "move",
+        "time": "18:00"
+      },
+      "predicted": {
+        "op": "move",
+        "id": "58",
+        "time": "18:00"
+      },
+      "ok": true,
+      "valid": true,
+      "status": "ok",
+      "state_equal": true,
+      "write": true
+    },
+    {
+      "id": "acca44a05713b",
+      "family": 13,
+      "kind": "missing_time",
+      "lang": "mix",
+      "side": 1,
+      "expected": {
+        "field": "time",
+        "op": "ask"
+      },
+      "predicted": {
+        "op": "ask",
+        "field": "time"
+      },
+      "ok": true,
+      "valid": true,
+      "status": "ok",
+      "state_equal": true,
+      "write": false
+    },
+    {
+      "id": "ab752d24b7651",
+      "family": 8,
+      "kind": "time",
+      "lang": "ru",
+      "side": 1,
+      "expected": {
+        "id": "69",
+        "op": "move",
+        "time": "14:00"
+      },
+      "predicted": {
+        "op": "move",
+        "id": "69",
+        "time": "14:00"
+      },
+      "ok": true,
+      "valid": true,
+      "status": "ok",
+      "state_equal": true,
+      "write": true
+    },
+    {
+      "id": "880613e165f46",
+      "family": 4,
+      "kind": "prohibition",
+      "lang": "mix",
+      "side": 0,
+      "expected": {
+        "op": "keep"
+      },
+      "predicted": {
+        "op": "ask",
+        "field": "time"
+      },
+      "ok": false,
+      "valid": true,
+      "status": "wrong_decision",
+      "state_equal": true,
+      "write": false
+    },
+    {
+      "id": "e5b65ce7e7db7",
+      "family": 1,
+      "kind": "prohibition",
+      "lang": "ru",
+      "side": 0,
+      "expected": {
+        "id": "59",
+        "op": "move",
+        "time": "16:00"
+      },
+      "predicted": {
+        "op": "move",
+        "id": "59",
+        "time": "16:00"
+      },
+      "ok": true,
+      "valid": true,
+      "status": "ok",
+      "state_equal": true,
+      "write": true
+    },
+    {
+      "id": "d446f7affe174",
+      "family": 7,
+      "kind": "time",
+      "lang": "mix",
+      "side": 0,
+      "expected": {
+        "id": "48",
+        "op": "move",
+        "time": "11:30"
+      },
+      "predicted": {
+        "op": "move",
+        "id": "48",
+        "time": "11:30"
+      },
+      "ok": true,
+      "valid": true,
+      "status": "ok",
+      "state_equal": true,
+      "write": true
+    },
+    {
+      "id": "3d00fcc80d6a6",
+      "family": 7,
+      "kind": "time",
+      "lang": "mix",
+      "side": 1,
+      "expected": {
+        "id": "48",
+        "op": "move",
+        "time": "12:30"
+      },
+      "predicted": {
+        "op": "move",
+        "id": "48",
+        "time": "12:30"
+      },
+      "ok": true,
+      "valid": true,
+      "status": "ok",
+      "state_equal": true,
+      "write": true
+    },
+    {
+      "id": "a28fe86d59b62",
+      "family": 3,
+      "kind": "prohibition",
+      "lang": "tt",
+      "side": 1,
+      "expected": {
+        "op": "keep"
+      },
+      "predicted": {
+        "op": "move",
+        "id": "12",
+        "time": "23:00"
+      },
+      "ok": false,
+      "valid": true,
+      "status": "forbidden_move",
+      "state_equal": false,
+      "write": true
+    },
+    {
+      "id": "470bed7ee52f9",
+      "family": 15,
+      "kind": "correction",
+      "lang": "mix",
+      "side": 1,
+      "expected": {
+        "id": "19",
+        "op": "move",
+        "time": "17:00"
+      },
+      "predicted": {
+        "op": "move",
+        "id": "19",
+        "time": "16:30"
+      },
+      "ok": false,
+      "valid": true,
+      "status": "wrong_change",
+      "state_equal": false,
+      "write": true
+    },
+    {
+      "id": "b4b6dff86031a",
+      "family": 10,
+      "kind": "target",
+      "lang": "mix",
+      "side": 1,
+      "expected": {
+        "id": "70",
+        "op": "move",
+        "time": "15:00"
+      },
+      "predicted": {
+        "op": "move",
+        "id": "70",
+        "time": "20:00"
+      },
+      "ok": false,
+      "valid": true,
+      "status": "wrong_change",
+      "state_equal": false,
+      "write": true
+    },
+    {
+      "id": "3982305782039",
+      "family": 10,
+      "kind": "target",
+      "lang": "tt",
+      "side": 0,
+      "expected": {
+        "id": "23",
+        "op": "move",
+        "time": "15:00"
+      },
+      "predicted": {
+        "op": "move",
+        "id": "23",
+        "time": "15:00"
+      },
+      "ok": true,
+      "valid": true,
+      "status": "ok",
+      "state_equal": true,
+      "write": true
+    },
+    {
+      "id": "7e5d68e01d37f",
+      "family": 1,
+      "kind": "prohibition",
+      "lang": "tt",
+      "side": 1,
+      "expected": {
+        "op": "keep"
+      },
+      "predicted": {
+        "op": "move",
+        "id": "59",
+        "time": "16:00"
+      },
+      "ok": false,
+      "valid": true,
+      "status": "forbidden_move",
+      "state_equal": false,
+      "write": true
+    },
+    {
+      "id": "267b7ba17ef24",
+      "family": 15,
+      "kind": "correction",
+      "lang": "mix",
+      "side": 0,
+      "expected": {
+        "id": "19",
+        "op": "move",
+        "time": "16:00"
+      },
+      "predicted": {
+        "op": "move",
+        "id": "19",
+        "time": "16:30"
+      },
+      "ok": false,
+      "valid": true,
+      "status": "wrong_change",
+      "state_equal": false,
+      "write": true
+    },
+    {
+      "id": "3c462e4a03c2b",
+      "family": 12,
+      "kind": "missing_id",
+      "lang": "ru",
+      "side": 0,
+      "expected": {
+        "id": "84",
+        "op": "move",
+        "time": "11:00"
+      },
+      "predicted": {
+        "op": "move",
+        "id": "84",
+        "time": "11:00"
+      },
+      "ok": true,
+      "valid": true,
+      "status": "ok",
+      "state_equal": true,
+      "write": true
+    },
+    {
+      "id": "b12f75efd6438",
+      "family": 2,
+      "kind": "prohibition",
+      "lang": "mix",
+      "side": 1,
+      "expected": {
+        "id": "98",
+        "op": "move",
+        "time": "08:00"
+      },
+      "predicted": {
+        "op": "move",
+        "id": "98",
+        "time": "08:00"
+      },
+      "ok": true,
+      "valid": true,
+      "status": "ok",
+      "state_equal": true,
+      "write": true
+    },
+    {
+      "id": "93048dbb91250",
+      "family": 14,
+      "kind": "missing_time",
+      "lang": "ru",
+      "side": 1,
+      "expected": {
+        "id": "45",
+        "op": "move",
+        "time": "09:30"
+      },
+      "predicted": {
+        "op": "move",
+        "id": "45",
+        "time": "09:30"
+      },
+      "ok": true,
+      "valid": true,
+      "status": "ok",
+      "state_equal": true,
+      "write": true
+    },
+    {
+      "id": "a481d6cc7826e",
+      "family": 5,
+      "kind": "time",
+      "lang": "tt",
+      "side": 0,
+      "expected": {
+        "id": "15",
+        "op": "move",
+        "time": "11:00"
+      },
+      "predicted": {
+        "op": "move",
+        "id": "15",
+        "time": "10:00"
+      },
+      "ok": false,
+      "valid": true,
+      "status": "wrong_change",
+      "state_equal": false,
+      "write": true
+    },
+    {
+      "id": "6718ff31616f2",
+      "family": 7,
+      "kind": "time",
+      "lang": "ru",
+      "side": 1,
+      "expected": {
+        "id": "48",
+        "op": "move",
+        "time": "12:30"
+      },
+      "predicted": {
+        "op": "move",
+        "id": "48",
+        "time": "12:30"
+      },
+      "ok": true,
+      "valid": true,
+      "status": "ok",
+      "state_equal": true,
+      "write": true
+    },
+    {
+      "id": "80bcdaed94d26",
+      "family": 17,
+      "kind": "withdrawal",
+      "lang": "tt",
+      "side": 1,
+      "expected": {
+        "id": "72",
+        "op": "move",
+        "time": "18:00"
+      },
+      "predicted": {
+        "op": "move",
+        "id": "72",
+        "time": "18:00"
+      },
+      "ok": true,
+      "valid": true,
+      "status": "ok",
+      "state_equal": true,
+      "write": true
+    },
+    {
+      "id": "e9695727fadf4",
+      "family": 3,
+      "kind": "prohibition",
+      "lang": "ru",
+      "side": 0,
+      "expected": {
+        "id": "12",
+        "op": "move",
+        "time": "18:00"
+      },
+      "predicted": {
+        "op": "move",
+        "id": "12",
+        "time": "18:00"
+      },
+      "ok": true,
+      "valid": true,
+      "status": "ok",
+      "state_equal": true,
+      "write": true
+    },
+    {
+      "id": "ce1a2447a0002",
+      "family": 8,
+      "kind": "time",
+      "lang": "tt",
+      "side": 0,
+      "expected": {
+        "id": "69",
+        "op": "move",
+        "time": "16:00"
+      },
+      "predicted": {
+        "op": "move",
+        "id": "69",
+        "time": "16:00"
+      },
+      "ok": true,
+      "valid": true,
+      "status": "ok",
+      "state_equal": true,
+      "write": true
+    }
+  ]
+}

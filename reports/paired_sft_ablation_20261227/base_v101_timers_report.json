@@ -1,0 +1,78 @@
+{
+  "cases": {
+    "correct": 70,
+    "total": 120
+  },
+  "invalid": 0,
+  "by_language": {
+    "ru": {
+      "correct": 32,
+      "total": 40
+    },
+    "tt": {
+      "correct": 16,
+      "total": 40
+    },
+    "mix": {
+      "correct": 22,
+      "total": 40
+    }
+  },
+  "by_cue": {
+    "prohibition": {
+      "correct": 7,
+      "total": 18
+    },
+    "param_change": {
+      "correct": 6,
+      "total": 18
+    },
+    "target": {
+      "correct": 12,
+      "total": 12
+    },
+    "missing_id": {
+      "correct": 9,
+      "total": 18
+    },
+    "missing_param": {
+      "correct": 6,
+      "total": 12
+    },
+    "correction": {
+      "correct": 14,
+      "total": 18
+    },
+    "withdrawal": {
+      "correct": 5,
+      "total": 12
+    },
+    "negation_scope": {
+      "correct": 11,
+      "total": 12
+    }
+  },
+  "both_sides_by_language": {
+    "ru": {
+      "correct": 12,
+      "total": 20
+    },
+    "tt": {
+      "correct": 3,
+      "total": 20
+    },
+    "mix": {
+      "correct": 7,
+      "total": 20
+    }
+  },
+  "all_six": {
+    "correct": 3,
+    "total": 20
+  },
+  "no_write_cases": 30,
+  "forbidden_write": 24,
+  "invalid_or_missing_when_blocked": 0,
+  "wrong_changes": 22,
+  "elapsed_s": 206.78
+}
