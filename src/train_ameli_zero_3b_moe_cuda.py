@@ -559,7 +559,7 @@ def _moe_dispatch_bmm_impl(r, w_router, wg_l, wu_l, wd_l, eb_row, E: int, K: int
     flat_e = top_idx.reshape(-1)
     flat_tok = torch_mod.arange(N, device=r.device).repeat_interleave(K)
     flat_w = gate_w.reshape(-1).to(r.dtype)
-    order = torch_mod.argsort(flat_e)
+    order = torch_mod.argsort(flat_e, stable=True)
     sorted_e = flat_e[order]
     sorted_tok = flat_tok[order]
     sorted_w = flat_w[order]

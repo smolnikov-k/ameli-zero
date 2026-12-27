@@ -19,6 +19,7 @@ Designed to saturate a single 24 GiB GPU (e.g. Colab L4) with zero CPU offload:
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import math
 import os

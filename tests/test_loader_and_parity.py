@@ -38,6 +38,17 @@ TRAINERS = (
 def _load_producer_cls(path: Path):
     source = path.read_text(encoding="utf-8")
     tree = ast.parse(source)
+    # Verify required stdlib modules used by StreamingTokenProducer are imported in the script itself.
+    imported: set[str] = set()
+    for n in tree.body:
+        if isinstance(n, ast.Import):
+            for a in n.names:
+                imported.add(a.asname or a.name.split(".")[0])
+        elif isinstance(n, ast.ImportFrom):
+            for a in n.names:
+                imported.add(a.asname or a.name)
+    for req_mod in ("hashlib", "json", "queue", "threading", "time"):
+        assert req_mod in imported, f"{path.name}: missing top-level import {req_mod}"
     node = next(n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == "StreamingTokenProducer")
     module = ast.Module(body=[node], type_ignores=[])
     scope = dict(
@@ -179,6 +190,11 @@ def _check_no_double_inv_ga(path: Path) -> None:
     raise AssertionError(f"{path.name}: optimizer_step not found")
 
 
+def _check_stable_moe_argsort(path: Path) -> None:
+    text = path.read_text(encoding="utf-8")
+    assert "argsort(flat_e, stable=True)" in text, f"{path.name}: must use argsort(flat_e, stable=True) for deterministic overflow routing"
+
+
 def main() -> None:
     results = []
     for fn in TRAINERS:
@@ -187,6 +203,8 @@ def main() -> None:
         results.append(_check_single_and_multi_shard(fn, Cls))
         if "cuda" in fn:
             _check_no_double_inv_ga(p)
+        if fn == "train_ameli_zero_3b_moe_cuda.py":
+            _check_stable_moe_argsort(p)
     print(json.dumps({"ALL_LOADER_AND_GA_TESTS_PASS": True, "results": results}, indent=2))
 
 
