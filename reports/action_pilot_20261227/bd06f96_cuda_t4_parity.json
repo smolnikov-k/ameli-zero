@@ -1,0 +1,33 @@
+{
+  "commit": "bd06f96",
+  "gpu": "Tesla T4",
+  "torch": "2.14.1+cu130",
+  "sha256_3b_cuda": "1a4ff7d35652d70c88b9ea8eda22625162ee791b481dd46594ddad1a17dcb7d9",
+  "sha256_1b_cuda": "d7ea1aca6f55bb405876735e0e4b5e883c45f81add2f2ce5e05af2038fbf5f06",
+  "self_tests": {
+    "3b_cuda": "CUDA_SCRIPT_SELF_TEST_PASS backbone=2,974,370,560 mtp=33,431,296 n_keys=40 max_int8_err=0.006006 moe_diff=4.47e-07 ns_diff=0.00e+00 ti8_err=0.00601 ga_diff=1.19e-07",
+    "1b_cuda": "DENSE_1B_SELF_TEST_PASS backbone=994,158,080 mtp=33,431,296 hf_keys=354 tiny_loss=5.5698 ga_diff=1.64e-07 max_int8_err=0.006006",
+    "export_hf": "SELF_TEST_PASS keys=55 max_bf16_err=0.00758 model_bytes=261936 mtp_bytes=16512",
+    "eval_base": "EVAL_BASE_SELF_TEST_PASS probes=10 domains={'ru': 2, 'tt': 2, 'en': 2, 'code': 2, 'math': 2}"
+  },
+  "overflow_parity": {
+    "T": 4096,
+    "E": 32,
+    "K": 6,
+    "cap": 960,
+    "H": 4,
+    "kept_assignments": 19413,
+    "total_assignments": 24576,
+    "dropped_assignments": 5163,
+    "expert0_load": 0.166667,
+    "lost_gate_mass": 791.8811,
+    "max_abs_diff": 3.259629011154175e-09,
+    "positions_diff_gt_1e4": 0
+  },
+  "ns5_cuda_parity": {
+    "max_abs_diff_batched_vs_serial": 0.0,
+    "finite": true
+  },
+  "elapsed_s": 7.55,
+  "ALL_BD06F96_CUDA_PARITY_PASS": true
+}

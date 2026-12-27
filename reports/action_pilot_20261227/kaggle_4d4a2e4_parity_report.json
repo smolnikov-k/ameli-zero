@@ -1,0 +1,18 @@
+{
+  "gpu": "Tesla T4",
+  "torch": "2.11.0+cu130",
+  "moe_cap": 512,
+  "moe_fwd_max_diff": 0.00390625,
+  "moe_bwd_wr_max_diff": 2.384185791015625e-07,
+  "moe_compile_sec": 6.44,
+  "moe_layer_bwd_avg_ms": 137.8,
+  "ns5_64x_batched_ms": 517.96,
+  "ns5_64x_serial_ms": 601.65,
+  "ns5_speedup": 1.16,
+  "peak_vram_gib": 1.8,
+  "tests": {
+    "cuda_self_test": "CUDA_SCRIPT_SELF_TEST_PASS backbone=2,974,370,560 mtp=33,431,296 n_keys=40 max_int8_err=0.006006 moe_diff=4.47e-07 ns_diff=0.00e+00 ti8_err=0.00601",
+    "export_self_test": "SELF_TEST_PASS keys=55 max_bf16_err=0.00758 model_bytes=261936 mtp_bytes=16512",
+    "eval_self_test": "EVAL_BASE_SELF_TEST_PASS probes=10 domains={'ru': 2, 'tt': 2, 'en': 2, 'code': 2, 'math': 2}"
+  }
+}
