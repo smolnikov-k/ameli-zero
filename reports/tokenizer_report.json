@@ -1,0 +1,199 @@
+{
+  "project": "Ameli-Zero",
+  "stage": "stage0_tokenizer_and_val_cpu_fasttrack",
+  "vocab_size": 49152,
+  "train_sec": 80.79,
+  "sample_stats": {
+    "ru": {
+      "docs": 9945,
+      "mb": 80.05
+    },
+    "en": {
+      "docs": 14014,
+      "mb": 55.01
+    },
+    "code": {
+      "docs": 42203,
+      "mb": 50.01
+    },
+    "tt": {
+      "docs": 7964,
+      "mb": 45.02
+    },
+    "math": {
+      "docs": 4603,
+      "mb": 20.0
+    }
+  },
+  "special_tokens": [
+    "<|endoftext|>",
+    "<|im_start|>",
+    "<|im_end|>",
+    "<|pad|>",
+    "<think>",
+    "</think>",
+    "<tool_call>",
+    "</tool_call>",
+    "<tool_response>",
+    "</tool_response>",
+    "<|reserved_10|>",
+    "<|reserved_11|>",
+    "<|reserved_12|>",
+    "<|reserved_13|>",
+    "<|reserved_14|>",
+    "<|reserved_15|>",
+    "<|reserved_16|>",
+    "<|reserved_17|>",
+    "<|reserved_18|>",
+    "<|reserved_19|>",
+    "<|reserved_20|>",
+    "<|reserved_21|>",
+    "<|reserved_22|>",
+    "<|reserved_23|>",
+    "<|reserved_24|>",
+    "<|reserved_25|>",
+    "<|reserved_26|>",
+    "<|reserved_27|>",
+    "<|reserved_28|>",
+    "<|reserved_29|>",
+    "<|reserved_30|>",
+    "<|reserved_31|>"
+  ],
+  "fertility": {
+    "ameli_zero_49k": {
+      "ru": {
+        "docs": 2000,
+        "tokens": 1016809,
+        "chars_per_tok": 3.967,
+        "bytes_per_tok": 7.171
+      },
+      "tt": {
+        "docs": 1744,
+        "tokens": 1172166,
+        "chars_per_tok": 4.169,
+        "bytes_per_tok": 7.613
+      },
+      "en": {
+        "docs": 2000,
+        "tokens": 1228464,
+        "chars_per_tok": 4.347,
+        "bytes_per_tok": 4.363
+      },
+      "code": {
+        "docs": 2000,
+        "tokens": 758260,
+        "chars_per_tok": 4.203,
+        "bytes_per_tok": 4.219
+      },
+      "math": {
+        "docs": 2000,
+        "tokens": 1656741,
+        "chars_per_tok": 3.318,
+        "bytes_per_tok": 3.351
+      }
+    },
+    "qwen3_151k": {
+      "ru": {
+        "docs": 2000,
+        "tokens": 1388400,
+        "chars_per_tok": 2.905,
+        "bytes_per_tok": 5.251
+      },
+      "tt": {
+        "docs": 1744,
+        "tokens": 2899886,
+        "chars_per_tok": 1.685,
+        "bytes_per_tok": 3.077
+      },
+      "en": {
+        "docs": 2000,
+        "tokens": 1146891,
+        "chars_per_tok": 4.656,
+        "bytes_per_tok": 4.673
+      },
+      "code": {
+        "docs": 2000,
+        "tokens": 708269,
+        "chars_per_tok": 4.499,
+        "bytes_per_tok": 4.517
+      },
+      "math": {
+        "docs": 2000,
+        "tokens": 1635998,
+        "chars_per_tok": 3.36,
+        "bytes_per_tok": 3.394
+      }
+    },
+    "gpt2_50k": {
+      "ru": {
+        "docs": 2000,
+        "tokens": 4279615,
+        "chars_per_tok": 0.942,
+        "bytes_per_tok": 1.704
+      },
+      "tt": {
+        "docs": 1744,
+        "tokens": 5736164,
+        "chars_per_tok": 0.852,
+        "bytes_per_tok": 1.556
+      },
+      "en": {
+        "docs": 2000,
+        "tokens": 1150540,
+        "chars_per_tok": 4.641,
+        "bytes_per_tok": 4.658
+      },
+      "code": {
+        "docs": 2000,
+        "tokens": 732244,
+        "chars_per_tok": 4.352,
+        "bytes_per_tok": 4.369
+      },
+      "math": {
+        "docs": 2000,
+        "tokens": 1647096,
+        "chars_per_tok": 3.338,
+        "bytes_per_tok": 3.371
+      }
+    }
+  },
+  "val_tokens": {
+    "ru": {
+      "seqs": 512,
+      "tokens": 2097152,
+      "docs": 4096,
+      "bytes": 4194304,
+      "sha256": "24ed818dc4e82ebebbfa17aadac553ce3224c8e1bf6081cb2e9d628c3f97c90c"
+    },
+    "tt": {
+      "seqs": 512,
+      "tokens": 2097152,
+      "docs": 1744,
+      "bytes": 4194304,
+      "sha256": "a736155a577d1441a8ee336d3b234382b03e5d45361418f7126013a9bf91ab86"
+    },
+    "en": {
+      "seqs": 512,
+      "tokens": 2097152,
+      "docs": 2048,
+      "bytes": 4194304,
+      "sha256": "27730523f838d96692e6ecb7dbb1036bf533a813856a56384198288ceefc70ca"
+    },
+    "code": {
+      "seqs": 512,
+      "tokens": 2097152,
+      "docs": 4096,
+      "bytes": 4194304,
+      "sha256": "8bd33bc0ffb50d826fe048c85bedafe12d801f98e37dfda18257b07736874c9d"
+    },
+    "math": {
+      "seqs": 512,
+      "tokens": 2097152,
+      "docs": 2048,
+      "bytes": 4194304,
+      "sha256": "1f1a6d222060299a307ec7e4ef5820973aca188a8b3acd2824cef047f4fe8f59"
+    }
+  },
+  "tokenizer_sha256": "878f395ab91b6eebd5d31b17eb3490e8158c5194f894684d62d9598009b6042e",
+  "elapsed_sec": 218.7
+}

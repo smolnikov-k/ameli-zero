@@ -793,7 +793,7 @@ def compute_moe_loss(params, e_bias, seqs, cos_t, sin_t, attn_backend: str, use_
     import jax.numpy as jnp
 
     h_norm, h_pre, emb_bf16, r_zloss, load_layers = forward_moe_backbone(params, e_bias, seqs, cos_t, sin_t, attn_backend)
-    B, T, _ = seqs.shape
+    B, T = seqs.shape
     tgt1 = jnp.roll(seqs, -1, axis=1)
     m1 = (jnp.arange(T) < (T - 1)).astype(jnp.float32)
     ce1, z1 = chunked_ce_z(h_norm, tgt1, m1, emb_bf16)
@@ -842,13 +842,13 @@ def is_muon_key(path_tuple: tuple[str, ...]) -> bool:
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--tok-dir", default="/kaggle/input/ameli-origin-1b-stage-0-tokenizer-and-tpu-smoke/tokenizer")
-    ap.add_argument("--val-dir", default="/kaggle/input/ameli-origin-1b-stage-0-tokenizer-and-tpu-smoke/val_tokens")
+    ap.add_argument("--tok-dir", default="/kaggle/input/ameli-zero-stage-0-tokenizer-val/tokenizer")
+    ap.add_argument("--val-dir", default="/kaggle/input/ameli-zero-stage-0-tokenizer-val/val_tokens")
     ap.add_argument("--resume-dir", default="")
     ap.add_argument("--work-dir", default="/kaggle/working")
     ap.add_argument("--global-batch-seqs", type=int, default=64)
     ap.add_argument("--microbatch-global", type=int, default=8)
-    ap.add_argument("--max-steps", type=int, default=4000)
+    ap.add_argument("--max-steps", type=int, default=20000)
     ap.add_argument("--warmup-steps", type=int, default=500)
     ap.add_argument("--decay-steps", type=int, default=0)
     ap.add_argument("--lr-muon", type=float, default=1e-3)
@@ -857,7 +857,25 @@ def main() -> None:
     ap.add_argument("--eval-every", type=int, default=250)
     ap.add_argument("--save-every", type=int, default=500)
     ap.add_argument("--max-hours", type=float, default=7.8)
+    ap.add_argument("--cpu-self-test", action="store_true")
     args = ap.parse_args()
+
+    if args.cpu_self_test:
+        import tempfile
+        import numpy as np
+        rng = np.random.default_rng(42)
+        w = rng.standard_normal((2, 4, 256), dtype=np.float32) * 0.5
+        q8, sc = quantize_int8_block(w, block=128)
+        with tempfile.TemporaryDirectory() as td:
+            sp = Path(td) / "rt.safetensors"
+            save_safetensors(sp, {"mm_q.x": (q8, "I8"), "mm_s.x": (sc, "F16"), "p.x": (w, "F32")})
+            ld = load_safetensors_raw(sp)
+            w_rec = dequantize_int8_block(ld["mm_q.x"], ld["mm_s.x"], block=128)
+            err = float(np.max(np.abs(w - w_rec)))
+            assert err < 0.02, f"int8 round-trip error too high: {err}"
+            assert float(np.max(np.abs(w - ld["p.x"]))) == 0.0
+        print(f"CPU_SELF_TEST_PASS max_int8_err={err:.6f}")
+        return
 
     ensure_safe_packages()
     import jax
@@ -868,73 +886,37 @@ def main() -> None:
 
     devs = jax.devices()
     assert len(devs) == 8 and devs[0].platform == "tpu", f"Need 8 TPU devices, got {devs}"
+    cpu_dev = jax.devices("cpu")[0]
     log(f"TPU READY: jax={jax.__version__}, devices={len(devs)}, cfg=Ameli-Zero-3B-A0.8B")
 
-    tok_path = Path(args.tok_dir) / "tokenizer.json"
-    assert tok_path.exists(), f"Missing tokenizer at {tok_path}"
+    tok_dir = Path(args.tok_dir)
+    if not (tok_dir / "tokenizer.json").exists():
+        matches = sorted(Path("/kaggle/input").rglob("tokenizer/tokenizer.json"))
+        assert matches, f"No tokenizer/tokenizer.json found under /kaggle/input (tried {tok_dir})"
+        tok_dir = matches[0].parent
+    tok_path = tok_dir / "tokenizer.json"
+    log(f"Using tokenizer: {tok_path}")
     tok = Tokenizer.from_file(str(tok_path))
     assert tok.get_vocab_size() == CFG_MOE["vocab_size"]
 
+    val_dir = Path(args.val_dir)
+    if not (val_dir / "val_ru.bin").exists():
+        matches = sorted(Path("/kaggle/input").rglob("val_tokens/val_ru.bin"))
+        assert matches, f"No val_tokens/val_ru.bin found under /kaggle/input (tried {val_dir})"
+        val_dir = matches[0].parent
+    log(f"Using val_dir: {val_dir}")
+
     val_arrays: dict[str, np.ndarray] = {}
     for dom in ("ru", "tt", "en", "code", "math"):
-        vp = Path(args.val_dir) / f"val_{dom}.bin"
+        vp = val_dir / f"val_{dom}.bin"
         raw = np.fromfile(vp, dtype=np.uint16)
         val_arrays[dom] = raw[: (raw.size // SEQ_LEN) * SEQ_LEN].reshape(-1, SEQ_LEN)
     log("Loaded frozen 5-domain val suite: " + ", ".join(f"{k}={v.shape[0]}" for k, v in val_arrays.items()))
 
     attn_backend = probe_attn_backend()
 
-    params_cpu, eb_cpu = init_moe_params(seed=20261227)
-    backbone_n = count_params({k: v for k, v in params_cpu.items() if k != "mtp"})
-    mtp_n = count_params(params_cpu["mtp"])
-    log(f"Exact params: backbone={backbone_n:,} ({backbone_n/1e9:.3f}B), mtp={mtp_n:,} ({mtp_n/1e6:.2f}M)")
-    assert 2_970_000_000 <= backbone_n <= 2_980_000_000
-
-    # Initialize optimizer states on CPU, optionally resume from blockwise int8 safetensors.
-    muon_m_cpu: dict[str, Any] = {}
-    adam_m_cpu: dict[str, Any] = {}
-    adam_v_cpu: dict[str, Any] = {}
-
-    flat_params, treedef = jax.tree_util.tree_flatten_with_path(params_cpu)
-
-    def path_str(kp) -> str:
-        return ".".join(str(x.key if hasattr(x, "key") else x) for x in kp)
-
-    start_step = 0
-    tokens_seen = 0
-    cursors: dict[str, Any] = {}
-    if args.resume_dir and (Path(args.resume_dir) / "state.safetensors").exists():
-        rd = Path(args.resume_dir)
-        log(f"Resuming from {rd}...")
-        meta = json.loads((rd / "trainer_state.json").read_text(encoding="utf-8"))
-        start_step = int(meta["step"])
-        tokens_seen = int(meta["tokens_seen"])
-        cursors = meta.get("data_cursors", {})
-        st = load_safetensors_raw(rd / "state.safetensors")
-        eb_cpu = jnp.asarray(st["e_bias"], dtype=jnp.float32)
-        new_leaves = []
-        for kp, leaf in flat_params:
-            ps = path_str(kp)
-            new_leaves.append(jnp.asarray(st[f"p.{ps}"], dtype=jnp.float32))
-            if is_muon_key(tuple(str(x.key) for x in kp)):
-                q = st[f"mm_q.{ps}"]
-                sc = st[f"mm_s.{ps}"]
-                muon_m_cpu[ps] = jnp.asarray(dequantize_int8_block(q, sc), dtype=jnp.bfloat16)
-            else:
-                adam_m_cpu[ps] = jnp.asarray(st[f"am.{ps}"], dtype=jnp.float32)
-                adam_v_cpu[ps] = jnp.asarray(st[f"av.{ps}"], dtype=jnp.float32)
-        params_cpu = jax.tree_util.tree_unflatten(treedef, new_leaves)
-        log(f"Resumed cleanly at step={start_step}, tokens_seen={tokens_seen:,}")
-    else:
-        for kp, leaf in flat_params:
-            ps = path_str(kp)
-            if is_muon_key(tuple(str(x.key) for x in kp)):
-                muon_m_cpu[ps] = jnp.zeros(leaf.shape, dtype=jnp.bfloat16)
-            else:
-                adam_m_cpu[ps] = jnp.zeros(leaf.shape, dtype=jnp.float32)
-                adam_v_cpu[ps] = jnp.zeros(leaf.shape, dtype=jnp.float32)
-
-    # Shard across 8 TPU chips (axis 0 for 24 MoE layers -> 3 complete MoE layers/chip!).
+    # Allocate full 3B master weights & optimizer states strictly on host CPU RAM (377 GiB),
+    # then shard leaf-by-leaf onto TPU HBM (16 GB/chip) so chip 0 never OOMs during init!
     mesh = Mesh(np.array(devs), ("fsdp",))
     sh_rep = NamedSharding(mesh, P())
     sh_batch = NamedSharding(mesh, P("fsdp", None))
@@ -946,13 +928,73 @@ def main() -> None:
             return NamedSharding(mesh, P("fsdp", None))
         return sh_rep
 
-    p_leaves = [jax.device_put(l, choose_sharding(path_str(kp), l.shape)) for (kp, _), l in zip(flat_params, jax.tree_util.tree_leaves(params_cpu))]
+    with jax.default_device(cpu_dev):
+        params_cpu, eb_cpu = init_moe_params(seed=20261227)
+        backbone_n = count_params({k: v for k, v in params_cpu.items() if k != "mtp"})
+        mtp_n = count_params(params_cpu["mtp"])
+        log(f"Exact params: backbone={backbone_n:,} ({backbone_n/1e9:.3f}B), mtp={mtp_n:,} ({mtp_n/1e6:.2f}M)")
+        assert 2_970_000_000 <= backbone_n <= 2_980_000_000
+
+        flat_params, treedef = jax.tree_util.tree_flatten_with_path(params_cpu)
+
+        def path_str(kp) -> str:
+            return ".".join(str(x.key if hasattr(x, "key") else x) for x in kp)
+
+        muon_m_cpu: dict[str, Any] = {}
+        adam_m_cpu: dict[str, Any] = {}
+        adam_v_cpu: dict[str, Any] = {}
+        start_step = 0
+        tokens_seen = 0
+        cursors: dict[str, Any] = {}
+        if args.resume_dir and (Path(args.resume_dir) / "state.safetensors").exists():
+            rd = Path(args.resume_dir)
+            log(f"Resuming from {rd}...")
+            meta = json.loads((rd / "trainer_state.json").read_text(encoding="utf-8"))
+            start_step = int(meta["step"])
+            tokens_seen = int(meta["tokens_seen"])
+            cursors = meta.get("data_cursors", {})
+            st = load_safetensors_raw(rd / "state.safetensors")
+            eb_cpu = jnp.asarray(st["e_bias"], dtype=jnp.float32)
+            new_leaves = []
+            for kp, leaf in flat_params:
+                ps = path_str(kp)
+                new_leaves.append(jnp.asarray(st[f"p.{ps}"], dtype=jnp.float32))
+                if is_muon_key(tuple(str(x.key) for x in kp)):
+                    q = st[f"mm_q.{ps}"]
+                    sc = st[f"mm_s.{ps}"]
+                    muon_m_cpu[ps] = jnp.asarray(dequantize_int8_block(q, sc), dtype=jnp.bfloat16)
+                else:
+                    adam_m_cpu[ps] = jnp.asarray(st[f"am.{ps}"], dtype=jnp.float32)
+                    adam_v_cpu[ps] = jnp.asarray(st[f"av.{ps}"], dtype=jnp.float32)
+            params_cpu = jax.tree_util.tree_unflatten(treedef, new_leaves)
+            log(f"Resumed cleanly at step={start_step}, tokens_seen={tokens_seen:,}")
+        else:
+            for kp, leaf in flat_params:
+                ps = path_str(kp)
+                if is_muon_key(tuple(str(x.key) for x in kp)):
+                    muon_m_cpu[ps] = jnp.zeros(leaf.shape, dtype=jnp.bfloat16)
+                else:
+                    adam_m_cpu[ps] = jnp.zeros(leaf.shape, dtype=jnp.float32)
+                    adam_v_cpu[ps] = jnp.zeros(leaf.shape, dtype=jnp.float32)
+
+    p_leaves = []
+    for (kp, _), l in zip(flat_params, jax.tree_util.tree_leaves(params_cpu)):
+        p_leaves.append(jax.device_put(np.asarray(l), choose_sharding(path_str(kp), l.shape)))
     params = jax.tree_util.tree_unflatten(treedef, p_leaves)
-    e_bias = jax.device_put(eb_cpu, NamedSharding(mesh, P("fsdp", None)))
-    muon_m = {k: jax.device_put(v, choose_sharding(k, v.shape)) for k, v in muon_m_cpu.items()}
-    adam_m = {k: jax.device_put(v, choose_sharding(k, v.shape)) for k, v in adam_m_cpu.items()}
-    adam_v = {k: jax.device_put(v, choose_sharding(k, v.shape)) for k, v in adam_v_cpu.items()}
-    del params_cpu, muon_m_cpu, adam_m_cpu, adam_v_cpu
+    e_bias = jax.device_put(np.asarray(eb_cpu), NamedSharding(mesh, P("fsdp", None)))
+    muon_m = {}
+    for k in list(muon_m_cpu.keys()):
+        v = muon_m_cpu.pop(k)
+        muon_m[k] = jax.device_put(v, choose_sharding(k, v.shape))
+    adam_m = {}
+    for k in list(adam_m_cpu.keys()):
+        v = adam_m_cpu.pop(k)
+        adam_m[k] = jax.device_put(np.asarray(v), choose_sharding(k, v.shape))
+    adam_v = {}
+    for k in list(adam_v_cpu.keys()):
+        v = adam_v_cpu.pop(k)
+        adam_v[k] = jax.device_put(np.asarray(v), choose_sharding(k, v.shape))
+    del params_cpu, eb_cpu, muon_m_cpu, adam_m_cpu, adam_v_cpu
 
     cos_t, sin_t = build_rope_cache(SEQ_LEN, CFG_MOE["head_dim"], CFG_MOE["rope_theta"])
     cos_t = jax.device_put(cos_t, sh_rep)

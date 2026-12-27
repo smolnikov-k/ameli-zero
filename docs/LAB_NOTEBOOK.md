@@ -44,7 +44,32 @@ Every completed stage exports a SHA-256 anchored JSON receipt containing:
 - `artifacts` (file sizes + `tokenizer_sha256` + `config_sha256`)
 
 ### Next Experiments Queued
-1. Collect Stage 0 `stage0_report.json`, tokenizer artifacts, and frozen `val_*.bin` suite.
-2. Benchmark actual vs theoretical `MFU %` on TPU `v5e-8` and adjust microbatch / remat policy.
-3. Launch **`Ameli-Zero-3B-A0.8B v0.1`** Stage 1 JAX/TPU trainer with Aux-Loss-Free routing, `MTP-1`, and blockwise `int8` Muon checkpointing.
-4. Build PyTorch/JAX cross-accelerator resume harness for seamless Colab GPU continuation.
+1. ~~Collect Stage 0 `tokenizer_report.json`, tokenizer artifacts, and frozen `val_*.bin` suite.~~ DONE (see Entry #002).
+2. Benchmark actual vs theoretical `MFU %` on TPU `v5e-8` for `Ameli-Zero-3B-A0.8B v0.1` Stage 1 and tune microbatch / remat policy.
+3. Build PyTorch/JAX cross-accelerator resume harness for seamless Colab GPU continuation.
+
+---
+
+## Entry #002 - 2026-12-27 06:35 MSK - Sovereign `49,152` Tokenizer Breakthrough & Direct Launch of `Ameli-Zero-3B-A0.8B v0.1` Stage 1
+
+### Tokenizer Fast-Track Results (`0 CU`, Kaggle CPU, `218.7s`, `train_sec=80.79s`)
+- Kernel: `smolnikov/ameli-zero-stage-0-tokenizer-val` (`is_private=true`, `COMPLETE`).
+- Early bug caught & fixed before wasting a TPU slot: `OpenCoder-LLM/opc-annealing-corpus/{algorithmic_corpus,synthetic_code_snippet}` store `.jsonl` shards rather than `.parquet`. Fixed across Stage 0 and 3B MoE streaming loaders (`3000189`).
+- `tokenizer.json` SHA-256: `878f395ab91b6eebd5d31b17eb3490e8158c5194f894684d62d9598009b6042e`.
+- Verified lossless round-trip across Russian, Tatar extended Cyrillic, English, Python code, and single-digit `\p{N}` splitting (`"2026"` -> `4` tokens).
+- **Cross-Tokenizer Fertility Benchmark (`2,000` held-out docs; `1,744` Tatar):**
+  - **Tatar (`TT`):** `Ameli-Zero 49K` **`4.169 c/t (7.613 b/t)`** vs `Qwen3-151K` `1.685 c/t` (**`2.47x` fewer tokens**) vs `GPT-2-50K` `0.852 c/t` (**`4.89x` fewer tokens**).
+  - **Russian (`RU`):** `Ameli-Zero 49K` **`3.967 c/t (7.171 b/t)`** vs `Qwen3-151K` `2.905 c/t` (**`1.37x` fewer tokens**) vs `GPT-2-50K` `0.942 c/t` (**`4.21x` fewer tokens**).
+  - **English (`EN`):** `4.347` vs `4.656` (`93.4%` parity).
+  - **Code:** `4.203` vs `4.499` (`93.4%` parity).
+  - **Math:** `3.318` vs `3.360` (`98.8%` parity).
+- **Frozen 5-Domain Validation Suite (`512` seqs x `4,096` = `2,097,152` `uint16` tokens / `4,194,304` B each):**
+  - `val_ru.bin`: `24ed818dc4e82ebebbfa17aadac553ce3224c8e1bf6081cb2e9d628c3f97c90c`
+  - `val_tt.bin`: `a736155a577d1441a8ee336d3b234382b03e5d45361418f7126013a9bf91ab86`
+  - `val_en.bin`: `27730523f838d96692e6ecb7dbb1036bf533a813856a56384198288ceefc70ca`
+  - `val_code.bin`: `8bd33bc0ffb50d826fe048c85bedafe12d801f98e37dfda18257b07736874c9d`
+  - `val_math.bin`: `1f1a6d222060299a307ec7e4ef5820973aca188a8b3acd2824cef047f4fe8f59`
+
+### Stage 1 Promotion Decision
+- Because our `49K` tokenizer + frozen val suite are already verified and mounted via `kernel_sources`, replaced the doomed queued v1 TPU smoke (old `.jsonl` bug) directly with flagship **`Ameli-Zero-3B-A0.8B v0.1`** Stage 1 (`smolnikov/ameli-zero-3b-moe-s1-tpu`, `2.974B` total / `766.1M` active, Muon Moonlight + AdamW, DeepSeek-V3 Aux-Loss-Free, `MTP-1`, WSD, blockwise `int8` Muon momentum resume state).
+- Fixed 4 pre-launch audited bugs in `train_ameli_zero_3b_moe_tpu.py`: (1) `B, T = seqs.shape` unpack, (2) CPU-device parameter init (`377 GiB RAM`) before leaf-by-leaf TPU sharding to prevent chip-0 OOM, (3) auto-discovery of mounted `/kaggle/input/**/tokenizer.json`, (4) `max_steps=20000, max_hours=7.8` pacing + `--cpu-self-test` round-trip check (`PASS`).

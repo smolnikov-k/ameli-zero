@@ -27,8 +27,17 @@ Benchmark reference point: **Nova-1B** (`Rover1218/nova-1b`, `969M` dense, Engli
 
 ## Roadmap
 
-- **Stage 0 (ACTIVE - Free Kaggle TPU `v5e-8`, `0 CU`):** Download 12 verified ungated HF Parquet shards, train sovereign `49,152` BPE tokenizer + fertility benchmark vs `Qwen3-151K` & `GPT-2-50K`, freeze 5-domain validation suite (`val_ru`, `val_tt`, `val_en`, `val_code`, `val_math`), run `500`-step `Ameli-Zero-1B v0.1` smoke (`131.1M` tokens), measure steady `tok/s` & MFU %, export HF `model.safetensors` + resume state.
-- **Stage 1 (Target through `2027-01-02`, `~20h` free TPU + Colab GPU handoff):** Launch `Ameli-Zero-3B-A0.8B v0.1` (`2.97B` total / `0.77B` active) with Aux-Loss-Free routing + `MTP-1` + blockwise `int8` Muon resume state; push first **`8B-12B` tokens** and open initial HF checkpoint.
+- **Stage 0 Tokenizer + Val Suite (COMPLETE - Free Kaggle CPU, `0 CU`, `218.7s`):** Sovereign `49,152` RU+TT+EN+Code+Math BPE (`sha256: 878f395ab91b...`) + frozen 5-domain validation suite (`5 x 2,097,152` `uint16` tokens). Published at [smolnikov/Ameli-Zero-Tokenizer](https://huggingface.co/smolnikov/Ameli-Zero-Tokenizer).
+
+| Domain | Held-out Docs | **`Ameli-Zero 49K`** (`c/t`) | `Qwen3-151K` (`c/t`) | `GPT-2-50K` (`c/t`) | Gain vs `Qwen3-151K` |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| **Tatar (`TT`)** | `1,744` | **`4.169`** (`7.613 b/t`) | `1.685` | `0.852` | **`2.47x` fewer tokens (`-59.6%`)** |
+| **Russian (`RU`)** | `2,000` | **`3.967`** (`7.171 b/t`) | `2.905` | `0.942` | **`1.37x` fewer tokens (`-26.8%`)** |
+| **English (`EN`)** | `2,000` | **`4.347`** | `4.656` | `4.641` | `93.4%` parity |
+| **Code** | `2,000` | **`4.203`** | `4.499` | `4.352` | `93.4%` parity |
+| **Math** | `2,000` | **`3.318`** | `3.360` | `3.338` | **`98.8%` parity** |
+
+- **Stage 1 (`Ameli-Zero-3B-A0.8B v0.1` - ACTIVE on Free Kaggle TPU `v5e-8`, `0 CU`):** `2.974B` total / `766.1M` active `Qwen3MoeForCausalLM` with Muon Moonlight + AdamW, DeepSeek-V3 Aux-Loss-Free balancing, `MTP-1`, WSD, and blockwise `int8` Muon momentum resume state; target **`8B-12B` tokens** initial public checkpoint.
 - **Stage 2 (`30B-65B+` tokens):** Continual WSD pretraining across weekly free Kaggle TPU `v5e-8` slots + Colab GPUs, high-quality annealing cooldown (`4K -> 16K` YaRN), followed by Ameli SFT + verifiable RLVR (`SAPO+GDPO`).
 - **Stage 3 (Research Publication - Paper #3):** Controlled scientific report comparing dense `1B` vs sparse `3B-A0.8B`, sovereign tokenizer fertility impact on Russian and low-resource Tatar, Muon + Aux-Loss-Free convergence dynamics, and cross-accelerator TPU/GPU reproducibility.
 

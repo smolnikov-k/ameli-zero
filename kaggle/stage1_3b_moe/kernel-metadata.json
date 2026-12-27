@@ -1,0 +1,17 @@
+{
+  "id": "smolnikov/ameli-zero-3b-moe-s1-tpu",
+  "title": "Ameli Zero 3B MoE S1 TPU",
+  "code_file": "script.py",
+  "language": "python",
+  "kernel_type": "script",
+  "is_private": "true",
+  "enable_gpu": "false",
+  "enable_tpu": "true",
+  "enable_internet": "true",
+  "dataset_sources": [],
+  "competition_sources": [],
+  "kernel_sources": [
+    "smolnikov/ameli-zero-stage-0-tokenizer-val"
+  ],
+  "model_sources": []
+}
