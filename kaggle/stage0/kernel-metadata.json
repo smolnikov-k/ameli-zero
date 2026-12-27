@@ -1,0 +1,15 @@
+{
+  "id": "smolnikov/ameli-origin-1b-stage-0-tokenizer-and-tpu-smoke",
+  "title": "Ameli Origin 1B Stage 0 Tokenizer and TPU Smoke",
+  "code_file": "script.py",
+  "language": "python",
+  "kernel_type": "script",
+  "is_private": "true",
+  "enable_gpu": "false",
+  "enable_tpu": "true",
+  "enable_internet": "true",
+  "dataset_sources": [],
+  "competition_sources": [],
+  "kernel_sources": [],
+  "model_sources": []
+}
