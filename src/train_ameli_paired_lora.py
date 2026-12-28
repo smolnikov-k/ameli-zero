@@ -100,6 +100,32 @@ def build_4row_pair_tensors(
     return input_ids, attn_mask, labels, scored_toks
 
 
+def build_single_example_tensors(
+    tok_encode_fn,
+    prefix: str,
+    ans: str,
+    end_marker: str,
+    pad_id: int,
+    max_len: int,
+) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor, int] | None:
+    """Build a single-row [1, L] SFT tensor with prompt tokens masked to -100."""
+    p = tok_encode_fn(prefix)
+    y = tok_encode_fn(ans + end_marker)
+    if not p or not y:
+        return None
+    seq = p + y
+    if len(seq) > max_len:
+        return None
+    L = len(seq)
+    input_ids = torch.tensor([seq], dtype=torch.long)
+    attn_mask = torch.ones((1, L), dtype=torch.long)
+    labels = torch.full((1, L), -100, dtype=torch.long)
+    labels[0, len(p):L] = torch.tensor(y, dtype=torch.long)
+    if (labels[:, 0] != -100).any():
+        return None
+    return input_ids, attn_mask, labels, len(y)
+
+
 def _strict_parse_obj(text: str) -> dict[str, Any] | None:
     s = text.strip()
     if not s:
@@ -429,6 +455,36 @@ def paired_pair_backward(
     return float(loss_val.item()), stats
 
 
+def single_example_backward(
+    model,
+    inp: torch.Tensor,
+    msk: torch.Tensor,
+    lbl: torch.Tensor,
+    grad_accum_examples: int,
+    dev: torch.device,
+) -> float:
+    """Single-row completion-only mean-token NLL backward using _row_logits_keep."""
+    sl = int(msk[0].sum().item())
+    nz = (lbl[0, :sl] != -100).nonzero(as_tuple=False)
+    if nz.numel() == 0:
+        raise ValueError("Single example has zero scored completion tokens")
+    pl = int(nz[0].item())
+    assert pl >= 1, "Single example missing prompt prefix before completion"
+    keep_n = (sl - pl) + 1
+    inp_r = inp[0:1, :sl].to(dev)
+    msk_r = msk[0:1, :sl].to(dev)
+    tgt_r = lbl[0:1, pl:sl].to(dev)
+    lg = _row_logits_keep(model, inp_r, msk_r, keep_n)
+    v = lg.shape[-1]
+    nll = F.cross_entropy(lg[:, :-1, :].reshape(-1, v).float(), tgt_r.reshape(-1), reduction="mean")
+    if not torch.isfinite(nll):
+        raise RuntimeError(f"Non-finite single-example NLL: {nll}")
+    (nll / float(grad_accum_examples)).backward()
+    val = float(nll.item())
+    del lg, nll
+    return val
+
+
 def run_cpu_self_test() -> None:
     set_seed(20261227)
 
@@ -493,6 +549,24 @@ def run_cpu_self_test() -> None:
         assert abs(l_rw - float(l_ref.item())) < 1e-5, f"Loss mismatch {w_tag}: {l_rw} vs {l_ref.item()}"
         assert max_d < 1e-5, f"Row-wise grad mismatch {w_tag}: {max_d}"
 
+    # Verify single_example_backward matches direct full-logits F.cross_entropy / 8.0
+    sb = build_single_example_tensors(
+        enc, "User A prompt\nJSON", '{"op":"keep"}', "<END>", pad_id=0, max_len=256,
+    )
+    assert sb is not None
+    s_inp, s_msk, s_lbl, s_scored = sb
+    model.zero_grad()
+    full_lg = model(s_inp, s_msk).logits
+    ref_nll = F.cross_entropy(full_lg[:, :-1, :].reshape(-1, full_lg.shape[-1]).float(), s_lbl[:, 1:].reshape(-1), ignore_index=-100, reduction="mean")
+    (ref_nll / 8.0).backward()
+    ref_single_grads = {n: p.grad.clone() for n, p in model.named_parameters() if p.grad is not None}
+
+    model.zero_grad()
+    rw_nll = single_example_backward(model, s_inp, s_msk, s_lbl, grad_accum_examples=8, dev=torch.device("cpu"))
+    single_eq_max_diff = max(float((p.grad - ref_single_grads[n]).abs().max().item()) for n, p in model.named_parameters() if n in ref_single_grads)
+    assert abs(rw_nll - float(ref_nll.item())) < 1e-5, f"Single NLL mismatch: {rw_nll} vs {ref_nll.item()}"
+    assert single_eq_max_diff < 1e-5, f"Single grad mismatch: {single_eq_max_diff}"
+
     # Verify unseen timers scorer logic
     sample_val = [{
         "pair_id": "t_0_ru", "family_id": "t_0", "cue": "prohibition", "lang": "ru",
@@ -510,6 +584,8 @@ def run_cpu_self_test() -> None:
         "loss_w01": round(float(loss1.item()), 5),
         "grad_diff_w01_vs_w0": round(grad_diff, 6),
         "rowwise_eq_max_diff": eq_diffs,
+        "single_example_eq_max_diff": single_eq_max_diff,
+        "single_scored_toks": s_scored,
         "both_preferred": float(stats1["both_preferred"].item()),
     }, indent=2))
 
@@ -521,9 +597,10 @@ def main() -> int:
     ap.add_argument("--base-repo", default="Qwen/Qwen3.5-4B")
     ap.add_argument("--lora-repo", default="smolnikov/Ameli-4B-LoRA")
     ap.add_argument("--merged-base-dir", type=Path, default=Path("/content/ameli4b_v101_bf16"))
-    ap.add_argument("--mode", choices=["eval", "train"], default="train")
+    ap.add_argument("--mode", choices=["eval", "train", "train_unpaired"], default="train")
     ap.add_argument("--tag", default="run")
     ap.add_argument("--train-pairs", type=Path)
+    ap.add_argument("--train-unpaired", type=Path)
     ap.add_argument("--val-timers", type=Path)
     ap.add_argument("--cal-prompts", type=Path)
     ap.add_argument("--cal-score-py", type=Path)
@@ -534,6 +611,7 @@ def main() -> int:
     ap.add_argument("--gamma", type=float, default=0.2)
     ap.add_argument("--epochs", type=int, default=2)
     ap.add_argument("--grad-accum-pairs", type=int, default=4)
+    ap.add_argument("--grad-accum-examples", type=int, default=8)
     ap.add_argument("--lr", type=float, default=1e-4)
     ap.add_argument("--lora-r", type=int, default=16)
     ap.add_argument("--lora-alpha", type=int, default=32)
@@ -585,7 +663,10 @@ def main() -> int:
         (args.out_dir / f"{args.tag}_metrics.json").write_text(json.dumps(res, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
         return 0
 
-    assert args.train_pairs and args.train_pairs.exists(), "Need --train-pairs for --mode train"
+    if args.mode == "train":
+        assert args.train_pairs and args.train_pairs.exists(), "Need --train-pairs for --mode train"
+    elif args.mode == "train_unpaired":
+        assert args.train_unpaired and args.train_unpaired.exists(), "Need --train-unpaired for --mode train_unpaired"
     model.gradient_checkpointing_enable(gradient_checkpointing_kwargs={"use_reentrant": False})
     if args.load_in_4bit:
         from peft import prepare_model_for_kbit_training
@@ -610,6 +691,120 @@ def main() -> int:
 
     def tok_enc(s: str) -> list[int]:
         return tok.encode(s, add_special_tokens=False)
+
+    if args.mode == "train_unpaired":
+        raw_ex = load_jsonl(args.train_unpaired)
+        if args.max_pairs and args.max_pairs > 0:
+            raw_ex = raw_ex[: args.max_pairs]
+        ex_batches = []
+        dropped = 0
+        for row in raw_ex:
+            p_txt = format_non_thinking_prefix(tok, row["prompt"])
+            b = build_single_example_tensors(tok_enc, p_txt, row["answer"], end_marker, tok.pad_token_id, args.max_len)
+            if b is None:
+                dropped += 1
+            else:
+                ex_batches.append((row["case_id"], *b))
+        log(f"Tokenized unpaired examples: kept={len(ex_batches)} dropped={dropped} (max_len={args.max_len})")
+        assert ex_batches, "Zero usable unpaired training examples!"
+
+        steps_per_epoch = math.ceil(len(ex_batches) / args.grad_accum_examples)
+        total_steps = steps_per_epoch * args.epochs
+        warmup_steps = max(1, int(0.10 * total_steps))
+        opt = torch.optim.AdamW([p for p in model.parameters() if p.requires_grad], lr=args.lr, weight_decay=0.01)
+
+        def lr_at_u(step: int) -> float:
+            if step < warmup_steps:
+                return args.lr * float(step + 1) / float(warmup_steps)
+            prog = float(step - warmup_steps) / float(max(1, total_steps - warmup_steps))
+            return args.lr * 0.1 + 0.9 * args.lr * 0.5 * (1.0 + math.cos(math.pi * min(1.0, prog)))
+
+        dev = next(model.parameters()).device
+        if torch.cuda.is_available():
+            torch.cuda.reset_peak_memory_stats()
+
+        t0 = time.time()
+        total_toks = 0
+        total_scored = 0
+        global_step = 0
+        hist_u: list[dict[str, Any]] = []
+        model.train()
+
+        for ep in range(args.epochs):
+            ep_rng = random.Random(args.seed + ep)
+            order = list(range(len(ex_batches)))
+            ep_rng.shuffle(order)
+            opt.zero_grad(set_to_none=True)
+            ep_sft = 0.0
+            micro_count = 0
+
+            for idx, bi in enumerate(order):
+                _cid, inp, msk, lbl, scored = ex_batches[bi]
+                nll_val = single_example_backward(model, inp, msk, lbl, grad_accum_examples=args.grad_accum_examples, dev=dev)
+                total_toks += int(msk.sum().item())
+                total_scored += scored
+                ep_sft += nll_val
+                micro_count += 1
+
+                is_step = ((idx + 1) % args.grad_accum_examples == 0) or (idx + 1 == len(order))
+                if is_step:
+                    lr_now = lr_at_u(global_step)
+                    for pg in opt.param_groups:
+                        pg["lr"] = lr_now
+                    torch.nn.utils.clip_grad_norm_([p for p in model.parameters() if p.requires_grad], 1.0)
+                    opt.step()
+                    opt.zero_grad(set_to_none=True)
+                    global_step += 1
+                    if global_step % 20 == 0 or global_step == total_steps:
+                        ex_done = ep * len(ex_batches) + idx + 1
+                        sec_per_ex = (time.time() - t0) / float(max(1, ex_done))
+                        log(
+                            f"[{args.tag}] ep={ep+1}/{args.epochs} step={global_step}/{total_steps} "
+                            f"lr={lr_now:.2e} sft={ep_sft/micro_count:.4f} sec/ex={sec_per_ex:.3f}"
+                        )
+
+            ep_rec = {"epoch": ep + 1, "sft": round(ep_sft / micro_count, 5)}
+            hist_u.append(ep_rec)
+            log(f"[{args.tag}] EPOCH_DONE {ep_rec}")
+
+        train_s = round(time.time() - t0, 2)
+        peak_gib = round(torch.cuda.max_memory_allocated() / (1024 ** 3), 2) if torch.cuda.is_available() else 0.0
+        total_ex_seen = len(ex_batches) * args.epochs
+        sec_per_ex_final = round(train_s / float(max(1, total_ex_seen)), 3)
+
+        args.out_dir.mkdir(parents=True, exist_ok=True)
+        ad_dir = args.out_dir / f"{args.tag}_adapter"
+        model.save_pretrained(str(ad_dir))
+        tok.save_pretrained(str(ad_dir))
+        log(f"[{args.tag}] Saved LoRA adapter -> {ad_dir}")
+
+        eval_res: dict[str, Any] = {}
+        if not args.skip_eval:
+            model.config.use_cache = True
+            eval_res = run_full_eval(model, tok, args.val_timers, args.cal_prompts, args.cal_score_py, args.out_dir, args.tag)
+        metrics = {
+            "tag": args.tag,
+            "mode": "train_unpaired",
+            "epochs": args.epochs,
+            "grad_accum_examples": args.grad_accum_examples,
+            "lr": args.lr,
+            "lora_dropout": args.lora_dropout,
+            "seed": args.seed,
+            "load_in_4bit": args.load_in_4bit,
+            "train_examples_kept": len(ex_batches),
+            "train_examples_dropped": dropped,
+            "total_steps": global_step,
+            "total_tokens": total_toks,
+            "scored_tokens": total_scored,
+            "train_elapsed_s": train_s,
+            "sec_per_example": sec_per_ex_final,
+            "peak_vram_gib": peak_gib,
+            "epoch_history": hist_u,
+            "eval": eval_res,
+        }
+        (args.out_dir / f"{args.tag}_metrics.json").write_text(json.dumps(metrics, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        log(f"[{args.tag}] DONE train_s={train_s} sec/ex={sec_per_ex_final} peak_gib={peak_gib}")
+        return 0
 
     raw_pairs = load_jsonl(args.train_pairs)
     if args.max_pairs and args.max_pairs > 0:

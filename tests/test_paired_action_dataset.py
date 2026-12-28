@@ -31,6 +31,7 @@ class TestPairedActionDataset(unittest.TestCase):
         r = subprocess.run([sys.executable, str(GEN), "--out-dir", str(cls.out)], capture_output=True, text=True, check=True)
         cls.stats = json.loads(r.stdout)
         cls.train = load_jsonl(cls.out / "train_pairs.jsonl")
+        cls.unpaired = load_jsonl(cls.out / "train_unpaired.jsonl")
         cls.val = load_jsonl(cls.out / "val_unseen_timers.jsonl")
 
     @classmethod
@@ -84,6 +85,48 @@ class TestPairedActionDataset(unittest.TestCase):
                 self.assertNotIn(p, cal_prompts)
                 for ct in cal_turns:
                     self.assertNotIn(ct, p)
+            self.assertEqual(blob.count("\u2014") + blob.count("\u2013"), 0)
+
+    def test_unpaired_control_contract(self) -> None:
+        self.assertEqual(len(self.unpaired), 1296)
+        ust = self.stats["train_unpaired"]
+        self.assertEqual(ust["by_lang"], {"ru": 432, "tt": 432, "mix": 432})
+        self.assertEqual(ust["by_side"], {"a": 648, "b": 648})
+        self.assertEqual(set(ust["by_domain"].keys()), {"shopping_list", "alarms", "smart_home", "reminders", "budget_notes"})
+        self.assertIn("train_unpaired.jsonl", self.stats["sha256"])
+
+        other_prompts = set()
+        for row in self.train + self.val:
+            other_prompts.add(row["prompt_a"])
+            other_prompts.add(row["prompt_b"])
+        cal_prompts = set()
+        cal_turns = set()
+        if CALENDAR_PILOT.exists():
+            for row in load_jsonl(CALENDAR_PILOT):
+                cal_prompts.add(row["prompt"])
+                for t in row.get("turns", []):
+                    if len(t) >= 12:
+                        cal_turns.add(t)
+
+        seen_unp_prompts = set()
+        seen_fam_lang = set()
+        for row in self.unpaired:
+            fl = (row["family_id"], row["lang"])
+            self.assertNotIn(fl, seen_fam_lang, f"Duplicate (family_id, lang) {fl} in train_unpaired")
+            seen_fam_lang.add(fl)
+            p = row["prompt"]
+            self.assertNotIn(p, seen_unp_prompts, f"Duplicate prompt in {row['case_id']}")
+            seen_unp_prompts.add(p)
+            self.assertNotIn(p, other_prompts, f"Overlap with paired/val prompt in {row['case_id']}")
+            self.assertNotIn(p, cal_prompts)
+            for ct in cal_turns:
+                self.assertNotIn(ct, p)
+            ans = json.loads(row["answer"])
+            self.assertIsInstance(ans, dict)
+            self.assertIn("op", ans)
+            blob = p + "\n" + row["answer"]
+            for bad in FORBIDDEN_CALENDAR:
+                self.assertNotIn(bad, blob, f"Forbidden calendar marker {bad!r} in {row['case_id']}")
             self.assertEqual(blob.count("\u2014") + blob.count("\u2013"), 0)
 
 

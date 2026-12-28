@@ -701,6 +701,71 @@ def flatten_families(families: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return rows
 
 
+def build_unpaired_rows(seed: int, forbidden_prompts: set[str]) -> list[dict[str, Any]]:
+    """Generate 1,296 single-side positive examples (432 families x 3 langs, 1 side per (family, lang))."""
+    rng_unp = random.Random(seed + 7777)
+    domain_specs = [
+        ("shopping_list", gen_shopping_families, 88),
+        ("alarms", gen_alarm_families, 88),
+        ("smart_home", gen_home_families, 88),
+        ("reminders", gen_reminder_families, 84),
+        ("budget_notes", gen_budget_families, 84),
+    ]
+    seen_prompts: set[str] = set(forbidden_prompts)
+    rows: list[dict[str, Any]] = []
+    langs = ("ru", "tt", "mix")
+
+    for dom_name, gen_fn, n_target in domain_specs:
+        kept_idx = 0
+        rounds = 0
+        while kept_idx < n_target:
+            rounds += 1
+            if rounds > 12:
+                raise RuntimeError(f"Could not generate {n_target} unique unpaired families for {dom_name}; got {kept_idx}")
+            cands = gen_fn(rng_unp, n_target + 48)
+            for fam in cands:
+                if kept_idx >= n_target:
+                    break
+                staged: list[dict[str, Any]] = []
+                batch_prompts: set[str] = set()
+                ok = True
+                for lang_idx, lang in enumerate(langs):
+                    t_a, ans_a, t_b, ans_b = fam["by_lang"][lang]
+                    side = "a" if (kept_idx + lang_idx) % 2 == 0 else "b"
+                    turns, ans_obj = (t_a, ans_a) if side == "a" else (t_b, ans_b)
+                    p_txt = fmt_prompt(fam["instr"], fam["label"], fam["state"], turns)
+                    a_txt = cjson(ans_obj)
+                    if p_txt in seen_prompts or p_txt in batch_prompts:
+                        ok = False
+                        break
+                    blob = p_txt + a_txt
+                    for bad in FORBIDDEN_CALENDAR_WORDS:
+                        if bad in blob:
+                            ok = False
+                            break
+                    if not ok or ("\u2014" in blob) or ("\u2013" in blob):
+                        ok = False
+                        break
+                    batch_prompts.add(p_txt)
+                    staged.append({
+                        "case_id": f"unp_{dom_name}_{kept_idx:03d}_{lang}_{side}",
+                        "family_id": f"unp_{dom_name}_{kept_idx:03d}",
+                        "domain": dom_name,
+                        "cue": fam["cue"],
+                        "lang": lang,
+                        "side": side,
+                        "prompt": p_txt,
+                        "answer": a_txt,
+                    })
+                if ok and len(staged) == 3:
+                    seen_prompts.update(batch_prompts)
+                    rows.extend(staged)
+                    kept_idx += 1
+
+    assert len(rows) == 1296, f"Expected 1296 unpaired rows, got {len(rows)}"
+    return rows
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--out-dir", type=Path, required=True)
@@ -721,16 +786,27 @@ def main() -> int:
     val_rows = flatten_families(val_fams)
 
     # Hard inline sanity: zero calendar overlap
+    forbidden_prompts: set[str] = set()
     for name, rows in [("train", train_rows), ("val_unseen_timers", val_rows)]:
         for r in rows:
+            forbidden_prompts.add(r["prompt_a"])
+            forbidden_prompts.add(r["prompt_b"])
             blob = r["prompt_a"] + r["prompt_b"] + r["answer_a"] + r["answer_b"]
             for bad in FORBIDDEN_CALENDAR_WORDS:
                 assert bad not in blob, f"Forbidden calendar marker {bad!r} in {name}/{r['pair_id']}"
 
+    unpaired_rows = build_unpaired_rows(args.seed, forbidden_prompts)
+    for r in unpaired_rows:
+        blob = r["prompt"] + r["answer"]
+        for bad in FORBIDDEN_CALENDAR_WORDS:
+            assert bad not in blob, f"Forbidden calendar marker {bad!r} in train_unpaired/{r['case_id']}"
+
     args.out_dir.mkdir(parents=True, exist_ok=True)
     tp = args.out_dir / "train_pairs.jsonl"
+    up = args.out_dir / "train_unpaired.jsonl"
     vp = args.out_dir / "val_unseen_timers.jsonl"
     tp.write_text("\n".join(json.dumps(r, ensure_ascii=False) for r in train_rows) + "\n", encoding="utf-8")
+    up.write_text("\n".join(json.dumps(r, ensure_ascii=False) for r in unpaired_rows) + "\n", encoding="utf-8")
     vp.write_text("\n".join(json.dumps(r, ensure_ascii=False) for r in val_rows) + "\n", encoding="utf-8")
 
     def summarize(rows: list[dict[str, Any]]) -> dict[str, Any]:
@@ -743,12 +819,26 @@ def main() -> int:
             by_lang[r["lang"]] = by_lang.get(r["lang"], 0) + 1
         return {"pairs": len(rows), "cases": len(rows) * 2, "by_domain": by_dom, "by_cue": by_cue, "by_lang": by_lang}
 
+    def summarize_unpaired(rows: list[dict[str, Any]]) -> dict[str, Any]:
+        by_dom: dict[str, int] = {}
+        by_cue: dict[str, int] = {}
+        by_lang: dict[str, int] = {}
+        by_side: dict[str, int] = {}
+        for r in rows:
+            by_dom[r["domain"]] = by_dom.get(r["domain"], 0) + 1
+            by_cue[r["cue"]] = by_cue.get(r["cue"], 0) + 1
+            by_lang[r["lang"]] = by_lang.get(r["lang"], 0) + 1
+            by_side[r["side"]] = by_side.get(r["side"], 0) + 1
+        return {"cases": len(rows), "by_domain": by_dom, "by_cue": by_cue, "by_lang": by_lang, "by_side": by_side}
+
     stats = {
         "seed": args.seed,
         "train": summarize(train_rows),
+        "train_unpaired": summarize_unpaired(unpaired_rows),
         "val_unseen_timers": summarize(val_rows),
         "sha256": {
             "train_pairs.jsonl": hashlib.sha256(tp.read_bytes()).hexdigest(),
+            "train_unpaired.jsonl": hashlib.sha256(up.read_bytes()).hexdigest(),
             "val_unseen_timers.jsonl": hashlib.sha256(vp.read_bytes()).hexdigest(),
         },
     }
