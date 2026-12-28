@@ -644,7 +644,7 @@ def main() -> int:
     end_marker = "<|im_end|>" if isinstance(im_end_id, int) and im_end_id >= 0 else (tok.eos_token or "")
     log(f"Loaded tokenizer vocab={len(tok)} pad={tok.pad_token_id} eos={tok.eos_token_id} end_marker={end_marker!r}")
 
-    load_kw: dict[str, Any] = {"device_map": "auto", "attn_implementation": "sdpa"}
+    load_kw: dict[str, Any] = {"device_map": "auto", "attn_implementation": "sdpa", "use_kernels": False}
     if args.load_in_4bit:
         load_kw["quantization_config"] = BitsAndBytesConfig(
             load_in_4bit=True,
@@ -655,7 +655,13 @@ def main() -> int:
     else:
         load_kw["dtype"] = torch.bfloat16
 
-    model = AutoModelForImageTextToText.from_pretrained(str(args.merged_base_dir), **load_kw)
+    try:
+        model = AutoModelForImageTextToText.from_pretrained(str(args.merged_base_dir), **load_kw)
+    except TypeError as exc:
+        if "use_kernels" not in str(exc):
+            raise
+        load_kw.pop("use_kernels", None)
+        model = AutoModelForImageTextToText.from_pretrained(str(args.merged_base_dir), **load_kw)
     model.config.use_cache = False
 
     if args.mode == "eval":
