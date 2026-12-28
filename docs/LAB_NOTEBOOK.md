@@ -231,3 +231,24 @@ Before burning the `829.12 CU` Colab budget, `%94` (`cc:35`, Astra 6.3, `HO-1012
 ### 3. Google Drive Archive & Continuation (`step=554 -> 1000`, `262.14M` tokens)
 - All 7 `step=554` files verified on Google Drive `Ameli-Models/experiments/ameli-zero-1b-v01-bd06f96-s554` (folder `1EZQ_zBTRkNvvJxQaQqCpfBQ7b9M-PTvY`): `model.safetensors` (`1dL9DdC0fyVf--5uOxqtfGVN5D1vPtQew`, `1.99 GB`), `state.safetensors` (`1UcKbcIdb2J84qe5wgydqY7oSzd2KgTXz`, `5.68 GB`), `eval_base_s554.json` (`13tEvXcf295WP_vtYv4aegOTtrsCcMBOj`), plus reports/logs ([reports/ameli_zero_1b_bd06f96_s554/README.md](../reports/ameli_zero_1b_bd06f96_s554/README.md)).
 - Immediately resumed exact-stream continuation `step=554 -> 1000` (`262.14M` tokens, `chunk_id=2, seq_offset=9408, chunk_sha256=6d70153cca16...`) on the same live Colab `L4`. Free Kaggle TPU `v5e-8` (`smolnikov/ameli-zero-3b-moe-s1-tpu`) remains `QUEUED`.
+
+---
+
+## Entry #009 - 2026-12-29 00:05 MSK - `Ameli-Zero-1B` (`bd06f96`) `step=1000` (`262.14M` tokens), Stock HF `354/354` Eval & Google Drive Archive
+
+### 1. Second Consecutive Exact-Stream Run (`step=554 -> 1000`, `262,144,000` tokens, Colab `L4`)
+- Completed `446` consecutive steps (`30,270.7s` = `8.41 h`, total ~20h single-VM L4 run across `s0 -> s1000`) with bit-exact `EVAL step=554` resume parity, steady **`3,951 - 3,956 tok/s`** (`dt=66.3 - 66.4s`, `peak=17.35 GiB / 22.0 GiB`, `0` OOM, `0` crashes), and clean checkpoint save at `step=1000` (`chunk_id=4, seq_offset=12096, chunk_sha256=bfbd1d713b31...`; final train log `ce=3.0637, mtp=3.3449, gn=0.666, lr_m=1.00e-03`).
+
+### 2. Stock HF `transformers` `Qwen3ForCausalLM` Verification (`eval_base_s1000.json`)
+- Loaded `/content/ameli_zero_1b_bd06f96/hf_ckpt` (`354/354` BF16 tensors, zero missing/unexpected keys) via `AutoModelForCausalLM.from_pretrained` on `NVIDIA L4`: **`val_mean_loss=3.56357` (`val_mean_ppl=35.29`)** vs `4.14763` (`ppl 63.28`) at `step=554` (`-0.584` mean loss, parity `<= 0.0001` vs inline training eval).
+- Frozen 5-domain leak-free validation curve (`step=0 -> 100 -> 500 -> 554 -> 600 -> 700 -> 800 -> 900 -> 1000`, `64` seqs/domain):
+  - `ru`: `11.0958 -> 7.1609 -> 4.5933 -> 4.3478 -> 4.2147 -> 3.9653 -> 3.8284 -> 3.7334 ->` **`3.6547` (`ppl 38.66`)**
+  - `tt`: `11.0982 -> 7.5641 -> 5.0144 -> 4.7978 -> 4.6279 -> 4.4413 -> 4.2782 -> 4.1864 ->` **`4.1176` (`ppl 61.41`)**
+  - `en`: `11.1099 -> 6.7133 -> 4.3487 -> 4.1797 -> 4.0773 -> 3.9083 -> 3.7948 -> 3.7112 ->` **`3.6434` (`ppl 38.22`)**
+  - `code`: `11.1046 -> 6.8271 -> 4.4282 -> 4.2495 -> 4.1535 -> 4.0127 -> 3.9109 -> 3.8354 ->` **`3.7747` (`ppl 43.59`)**
+  - `math`: `11.1117 -> 6.3383 -> 3.3745 -> 3.1633 -> 3.0553 -> 2.9140 -> 2.8018 -> 2.7016 ->` **`2.6274` (`ppl 13.84`)**
+- Greedy base probes (`0.26` tok/param) show clear structural gains over `s554`: `code_bsearch` now emits real binary-search midpoint logic (`while lo < hi: mid = (lo + hi) // 2; if nums[mid] < target: ...`), `tt_kazan` emits accurate Tatar Cyrillic geography (`"буенда урнашкан"`), and `en_science` forms coherent physics clauses, while open-ended greedy repetition loops remain expected at `262M` tokens.
+
+### 3. Google Drive Archive & Compute Rotation
+- All 7 `step=1000` artifacts verified (exact sizes, MD5 + SHA-256) in Google Drive `Ameli-Models/experiments/ameli-zero-1b-v01-bd06f96-s1000` (folder `1qkUpZFdq6rCf_tF63vsWenONgZOZbLNx`): `model.safetensors` (`1LYkBxwLwlEDtCXjhQ1x0mUmL79EhnOZU`, `1.99 GB`, `sha256: 1b8b789c623db86b...`), `state.safetensors` (`1tGoDLvv0xKqJl48u_qsGx6rvR23xfXf-`, `5.68 GB`, `sha256: 9b8efd8d70b25775...`), `eval_base_s1000.json` (`13fjR0s5O9ehVow6-d8An4GJVPynlNbh4`), plus report, trainer state, config, and log ([reports/ameli_zero_1b_bd06f96_s1000/README.md](../reports/ameli_zero_1b_bd06f96_s1000/README.md)).
+- Rotated cleanly off the ~20.7h-old Colab `L4` after Drive verification to probe big Colab GPUs (`H100 / G4 / A100`) while keeping free Kaggle TPU `v5e-8` (`smolnikov/ameli-zero-3b-moe-s1-tpu`) queued.

@@ -1,0 +1,106 @@
+{
+  "project": "Ameli-Zero",
+  "eval_type": "base_checkpoint_eval",
+  "step": 1000,
+  "tokens_seen": 262144000,
+  "checkpoint_dir": "/content/ameli_zero_1b_bd06f96/hf_ckpt",
+  "model_sha256": "1b8b789c623db86b09b57428854753561cbd68554ef671a9e3ac8c08c091a888",
+  "device": "NVIDIA L4",
+  "val_mean_loss": 3.56357,
+  "val_mean_ppl": 35.289,
+  "val_domains": {
+    "ru": {
+      "loss": 3.65468,
+      "ppl": 38.655
+    },
+    "tt": {
+      "loss": 4.11762,
+      "ppl": 61.413
+    },
+    "en": {
+      "loss": 3.64339,
+      "ppl": 38.221
+    },
+    "code": {
+      "loss": 3.77471,
+      "ppl": 43.585
+    },
+    "math": {
+      "loss": 2.62743,
+      "ppl": 13.838
+    }
+  },
+  "probes": [
+    {
+      "id": "ru_science",
+      "domain": "ru",
+      "prompt": "Фотосинтез в зеленых растениях происходит в хлоропластах и заключается в том, что",
+      "completion": " в результате происходит снижение давления на клетчатку и в результате происходит снижение давления на клетчатку и в результате происходит снижение давления на клетчатку и в результате происходит снижение давления на клетчатку и в результате происходит снижение давления на клетчатку и в результате происходит снижение давления на клетчатку и в результате происходит снижение давления на клетчатку и в результате происходит снижение давления на клетчатку и в результате происходит снижение давления на клетчатку и в результате происходит снижение давления на",
+      "gen_tokens": 96
+    },
+    {
+      "id": "ru_history",
+      "domain": "ru",
+      "prompt": "Столицей Республики Татарстан является город Казань, расположенный на",
+      "completion": " территории города. В 1990 году в городе было построено 1990-е годы. В 2000 году было построено 1990-е годы. В 2001 году было построено 1990-е годы. В 2002 году было построено 1990-е годы. В 2003 году было построено 1990-е годы. В",
+      "gen_tokens": 96
+    },
+    {
+      "id": "tt_kazan",
+      "domain": "tt",
+      "prompt": "Казан - Татарстан Республикасының башкаласы, ул Идел елгасы",
+      "completion": " буенда урнашкан 100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+      "gen_tokens": 96
+    },
+    {
+      "id": "tt_edu",
+      "domain": "tt",
+      "prompt": "Китап уку кешенең фикерләү сәләтен үстерә, чөнки",
+      "completion": " ул – иң зур, иң зур, иң зур, иң зур, иң зур, иң зур, иң зур, иң зур, иң зур, иң зур, иң зур, иң зур, иң зур, иң зур, иң зур, иң зур, иң зур, иң зур, иң зур, иң зур, иң зур, иң зур, иң зур, иң зур, иң зур, иң зур, иң зур, иң зур, иң зур, иң зур, иң зур, иң",
+      "gen_tokens": 96
+    },
+    {
+      "id": "en_science",
+      "domain": "en",
+      "prompt": "Water boils at 100 degrees Celsius at sea level because atmospheric pressure",
+      "completion": " is not directly proportional to temperature. The temperature of the gas is 100 degrees Fahrenheit. The temperature of the gas is 100 degrees Fahrenheit. The temperature of the gas is 100 degrees Fahrenheit. The temperature of the gas is 100 degrees Fahrenheit. The temperature of the gas is 100 degrees Fahrenheit. The temperature of the gas is 100 degrees Fahrenheit. The temperature of the gas",
+      "gen_tokens": 96
+    },
+    {
+      "id": "en_cs",
+      "domain": "en",
+      "prompt": "A hash table achieves average O(1) lookup time by mapping keys to",
+      "completion": " O(1) time by mapping keys to O(1) time by mapping keys to O(1) time by mapping keys to O(1) time by mapping keys to O(1) time by mapping keys to O(1) time by mapping keys to O(1) time by mapping keys to O(1) time by mapping keys to O(1) time by mapping keys to O(1) time by mapping keys to O(1) time by",
+      "gen_tokens": 96
+    },
+    {
+      "id": "code_fib",
+      "domain": "code",
+      "prompt": "def fibonacci(n: int) -> list[int]:\n    \"\"\"Return the first n Fibonacci numbers.\"\"\"\n",
+      "completion": "    return n * 2\n```\n",
+      "gen_tokens": 9
+    },
+    {
+      "id": "code_bsearch",
+      "domain": "code",
+      "prompt": "def binary_search(nums: list[int], target: int) -> int:\n    lo, hi = 0, len(nums) - 1\n",
+      "completion": "    while lo < hi:\n        mid = (lo + hi) // 2\n        if nums[mid] < target:\n            left = mid + 1\n        else:\n            right = mid\n    return left\n\ndef binary_search(nums, target, left, right):\n    if left < right:\n        return nums[left]\n    left, right = 0, len(nums) - 1\n    while left < right:\n        mid = (lo + right",
+      "gen_tokens": 96
+    },
+    {
+      "id": "math_arith",
+      "domain": "math",
+      "prompt": "Question: If a train travels 120 km in 2 hours and then 180 km in 3 hours, what is its average speed?\nAnswer:",
+      "completion": " 120 km is 120 km.",
+      "gen_tokens": 13
+    },
+    {
+      "id": "math_quad",
+      "domain": "math",
+      "prompt": "Solve for x: 2x + 7 = 19. Step by step:\n1.",
+      "completion": " Step 1: Step 2: Step 3: Step 4: Step 5: Step 6: Step 7: Step 8: Step 9: Step 10: Step 11: Step 12: Step 13: Step 14: Step 15: Step 16: Step 17: Step 18: Step 19: Step 19: Step 20:",
+      "gen_tokens": 96
+    }
+  ],
+  "elapsed_sec": 145.2
+}

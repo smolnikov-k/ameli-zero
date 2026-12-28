@@ -1,0 +1,147 @@
+{
+  "project": "Ameli-Zero-1B-v0.1",
+  "backend": "pytorch_cuda_resident",
+  "grad_accum_recipe": "scaled_backward_once_v2",
+  "source_sha256": "d7ea1aca6f55bb405876735e0e4b5e883c45f81add2f2ce5e05af2038fbf5f06",
+  "step": 1000,
+  "tokens_seen": 262144000,
+  "config": {
+    "vocab_size": 49152,
+    "hidden_size": 1536,
+    "num_hidden_layers": 32,
+    "num_attention_heads": 12,
+    "num_key_value_heads": 4,
+    "head_dim": 128,
+    "intermediate_size": 4864,
+    "rms_norm_eps": 1e-06,
+    "rope_theta": 1000000.0,
+    "max_position_embeddings": 4096,
+    "tie_word_embeddings": true
+  },
+  "data_cursors": {
+    "ru": {
+      "shard_idx": 0,
+      "rg_idx": 54,
+      "row_off": 0,
+      "epochs": 0,
+      "skipped_valid": 0
+    },
+    "en_edu": {
+      "shard_idx": 1,
+      "rg_idx": 32,
+      "row_off": 0,
+      "epochs": 0,
+      "skipped_valid": 0
+    },
+    "en_cosmo": {
+      "shard_idx": 0,
+      "rg_idx": 24,
+      "row_off": 0,
+      "epochs": 0,
+      "skipped_valid": 0
+    },
+    "code_web": {
+      "shard_idx": 1,
+      "rg_idx": 39,
+      "row_off": 0,
+      "epochs": 0,
+      "skipped_valid": 0
+    },
+    "code_algo": {
+      "shard_idx": 0,
+      "rg_idx": 0,
+      "row_off": 73728,
+      "epochs": 0,
+      "skipped_valid": 0
+    },
+    "code_snip": {
+      "shard_idx": 0,
+      "rg_idx": 0,
+      "row_off": 38912,
+      "epochs": 0,
+      "skipped_valid": 0
+    },
+    "math": {
+      "shard_idx": 1,
+      "rg_idx": 17,
+      "row_off": 0,
+      "epochs": 0,
+      "skipped_valid": 0
+    },
+    "tt": {
+      "shard_idx": 0,
+      "rg_idx": 12,
+      "row_off": 0,
+      "epochs": 0,
+      "skipped_valid": 0
+    }
+  },
+  "stream_state": {
+    "chunk_id": 4,
+    "seq_offset": 12096,
+    "chunk_sha256": "bfbd1d713b313136e95c526ffaa0089aef4735059f751acbab231b2f51816d24",
+    "chunk_start_cursors": {
+      "ru": {
+        "shard_idx": 0,
+        "rg_idx": 54,
+        "row_off": 0,
+        "epochs": 0,
+        "skipped_valid": 0
+      },
+      "en_edu": {
+        "shard_idx": 1,
+        "rg_idx": 32,
+        "row_off": 0,
+        "epochs": 0,
+        "skipped_valid": 0
+      },
+      "en_cosmo": {
+        "shard_idx": 0,
+        "rg_idx": 24,
+        "row_off": 0,
+        "epochs": 0,
+        "skipped_valid": 0
+      },
+      "code_web": {
+        "shard_idx": 1,
+        "rg_idx": 39,
+        "row_off": 0,
+        "epochs": 0,
+        "skipped_valid": 0
+      },
+      "code_algo": {
+        "shard_idx": 0,
+        "rg_idx": 0,
+        "row_off": 73728,
+        "epochs": 0,
+        "skipped_valid": 0
+      },
+      "code_snip": {
+        "shard_idx": 0,
+        "rg_idx": 0,
+        "row_off": 38912,
+        "epochs": 0,
+        "skipped_valid": 0
+      },
+      "math": {
+        "shard_idx": 1,
+        "rg_idx": 17,
+        "row_off": 0,
+        "epochs": 0,
+        "skipped_valid": 0
+      },
+      "tt": {
+        "shard_idx": 0,
+        "rg_idx": 12,
+        "row_off": 0,
+        "epochs": 0,
+        "skipped_valid": 0
+      }
+    },
+    "seed": 20261227,
+    "phase": "pretrain",
+    "seq_len": 4096,
+    "chunk_tokens": 50000000
+  },
+  "state_bytes": 5682220080
+}
