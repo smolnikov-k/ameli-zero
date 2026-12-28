@@ -177,3 +177,35 @@ Before burning the `829.12 CU` Colab budget, `%94` (`cc:35`, Astra 6.3, `HO-1012
 | `paired_w01` (`weight=0.1`) | **`113/120`** / `14/20` / **`0/30`** | **`110/120`** | **`19 / 17 / 15`** | `12/20` (`+50 pp, p=0.00195`) | `3/30` | `0` |
 
 - **Honest scientific finding & caveat:** Zero-shot cross-domain transfer from 5 non-calendar domains was massive (`+50-55 pp` `all_six`, `p <= 0.00195`, `b_only=10-11, a_only=0` on both benchmarks, `0` invalid JSON). Between `ctrl_w0` and `paired_w01`, `all_six` was statistically tied at `N=20` families (`p=1.0` on both `timers` and `calendar`) because `ctrl_w0` already saw both contrasting pair sides in the same step; `paired_w01` achieved `2.9x` larger train margin (`min_gap 1.49 vs 0.51`), `0/30` forbidden writes on `timers` (vs `2/30`), and higher Calendar total accuracy (`110/120` vs `105/120`, `tt both_sides 17/20` vs `14/20`). Caveat: synthetic training & dev scenarios; next validation requires independent native Tatar speaker audit, a sealed `>=200`-family unseen set, an unpaired-data control, and `Agent80`/`TUMLU`/`Vision` retention checks.
+
+---
+
+## Entry #007 - 2026-12-28 06:25 MSK - Clean Post-P0-Fix `Ameli-Zero-1B` (`bd06f96` `s100`) & Complete 5-Arm Track B Causal Ablation
+
+### 1. Clean Post-P0-Fix `Ameli-Zero-1B v0.1` (`bd06f96`, Colab `L4`, `step=100`, `26.21M` tokens)
+- Colab `L4` (`22.0 GiB`, `torch 2.14.1+cu130`) broke a 12.5-hour `503` streak at `00:47Z`.
+- **Calibration smoke (`Ameli-Zero-3B-A0.8B`, `bd06f96`, `cpu_offload=True`):** `EVAL step=0` `ru=11.0943 | tt=11.1074 | en=11.0890 | code=11.1069 | math=11.1265`; `step=1` completed cleanly (`ce=11.1205, mtp=11.1096, rz=14.15, gn=16.004, tok/s=800, dt=327.8s, peak=18.91 GiB`). Because 3B CPU offload on 22 GiB L4 is `~5x` slower than GPU-resident 1B, we keep 1B saturating L4 and reserve 3B for `>=40 GB` GPUs or TPU (`v5e-8`/`V6E1`).
+- **Arm 1 (`Ameli-Zero-1B Dense`, `bd06f96`, fresh state, `scaled_backward_once_v2`, shard-0 leak-free, `--global-batch-seqs 64 --microbatch 2 --unckpt-every 3 --chunk-tokens 50000000 --warmup-steps 500 --decay-steps 0 --eval-seqs 64`):**
+  - Steady throughput: **`3,969 tok/s`** (`dt=66.0s`, `peak=17.36 GiB`, `6,960.1s` = `1.93 h`, `~3.3 CU`, `0` OOM).
+  - Frozen 5-domain leak-free validation curve (`step=0 -> 50 -> 100`, `26,214,400` tokens):
+    - `ru`: `11.09584 -> 8.79884 -> 7.16086` (`ppl 1,288.01`)
+    - `tt`: `11.09815 -> 9.21489 -> 7.56407` (`ppl 1,927.67`)
+    - `en`: `11.10993 -> 8.03697 -> 6.71332` (`ppl 823.30`)
+    - `code`: `11.10464 -> 8.16778 -> 6.82710` (`ppl 922.51`)
+    - `math`: `11.11171 -> 7.71247 -> 6.33826` (`ppl 565.81`)
+  - Archived to Google Drive `Ameli-Models/experiments/ameli-zero-1b-v01-bd06f96-s100` (`model.safetensors` `149SOyTlAr021lGyA2SfnEEsVRXraNrxE`, `state.safetensors` `1p6vWRcYFOOW5yv4uA1H1nTICrVHQ1JbG`) and [reports/ameli_zero_1b_bd06f96_s100/](../reports/ameli_zero_1b_bd06f96_s100/README.md).
+  - Resumed immediately on the same live L4 via exact-stream `--resume-dir` (`chunk_id=0, seq_offset=6400, chunk_sha256=84e6bcbeb397...`) toward `step=600` (`157.3M` tokens).
+
+### 2. Complete 5-Arm Track B Causal Ablation (Added `unpaired_sft` & `paired_w025` on Free Kaggle `2x T4`, `0 CU`)
+- Implemented single-side `train_unpaired.jsonl` (`4f5ff1a`, `1,296` positive examples across `432` distinct non-calendar families x `3` langs, exact `432/432/432` RU/TT/mix, `648/648` `a`/`b`, zero prompt overlap with `train_pairs`/`val_timers`/`calendar_pilot`) and `--mode train_unpaired` (`single_example_eq_max_diff=0.0`), plus `use_kernels=False` fix (`26f8f89`) to eliminate a `transformers` 5.x `sigstore` TUF concurrent load race on `2x T4`.
+- Free private Kaggle `2x T4` kernel `smolnikov/ameli-paired-vs-unpaired-ablation-2xt4` v2 (`COMPLETE`, `0 CU`, `158 MB` adapters + reports archived locally, verified by frozen `score.py` `rc=0`) completed the 5-arm causal table ([reports/paired_sft_ablation_20261227/README.md](../reports/paired_sft_ablation_20261227/README.md)):
+
+| Arm | Unseen `timers` (120) `cases / all6 / fm` | Calendar `cases` (120) | `both_sides` `ru/tt/mix` | `all_six` (20) | `scope` (12) | `fm` (30) | `inv` |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| `base_v101` (4-bit) | `70/120` / `3/20` / `24/30` | `69/120` | `12 / 3 / 8` | `2/20` | `8/12` | `18/30` | `0` |
+| `unpaired_sft` (1-side) | `107/120` / `16/20` / `1/30` | `102/120` | `19 / 12 / 13` | `9/20` | `8/12` | `0/30` | `1` |
+| `ctrl_w0` (`w=0.0`) | `112/120` / `14/20` / `2/30` | `105/120` | `17 / 14 / 15` | **`13/20`** | **`12/12`** | `1/30` | `0` |
+| **`paired_w01` (`w=0.1`)** | **`113/120`** / `14/20` / **`0/30`** | **`110/120`** | **`19 / 17 / 15`** | `12/20` | **`12/12`** | `3/30` | **`0`** |
+| `paired_w025` (`w=0.25`) | `110/120` / `16/20` / **`0/30`** | `102/120` | `17 / 13 / 15` | `12/20` | **`12/12`** | `1/30` | `2` |
+
+- **Causal takeaway:** (1) At matched `1,296` positive examples and `162` steps, single-side `unpaired_sft` fails to improve zero-shot Calendar `negation_scope` over `base_v101` (`8/12 -> 8/12`), whereas ALL THREE paired arms jump `negation_scope` to **`12/12` (100%)** and `all_six` by `+15..+20 pp` (`9/20 -> 12-13/20`). (2) Ranking weight shows a clean inverted-U peaking at **`w=0.1` (`paired_w01`)**: best Calendar accuracy (`110/120`, Tatar `both_sides 17/20 vs 12/20` unpaired, `0` invalid) and `0/30` `timers` forbidden writes, while `w=0.25` increases `min_gap` (`1.94 vs 1.49`) but starts over-regularizing (`102/120`, `2` invalid). Independent native Tatar audit, a sealed `>=200`-family test set, and `Agent80`/`TUMLU`/`Vision` retention checks remain next.

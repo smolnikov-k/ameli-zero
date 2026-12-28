@@ -1,0 +1,41 @@
+{
+  "project": "Ameli-Zero-3B-A0.8B v0.1",
+  "backend": "pytorch_cuda",
+  "grad_accum_recipe": "scaled_backward_once_v2",
+  "source_sha256": "1a4ff7d35652d70c88b9ea8eda22625162ee791b481dd46594ddad1a17dcb7d9",
+  "gpu_name": "NVIDIA L4",
+  "vram_gib": 22.03,
+  "cpu_offload": true,
+  "int8_muon_m": false,
+  "compile": true,
+  "unckpt_every": 0,
+  "step": 0,
+  "tokens_seen": 0,
+  "tok_s": 0.0,
+  "peak_vram_gib": 5.91,
+  "eval_curves": {
+    "0": {
+      "ru": {
+        "loss": 11.09431,
+        "ppl": 65796.016
+      },
+      "tt": {
+        "loss": 11.10735,
+        "ppl": 66659.158
+      },
+      "en": {
+        "loss": 11.08895,
+        "ppl": 65444.043
+      },
+      "code": {
+        "loss": 11.10689,
+        "ppl": 66628.735
+      },
+      "math": {
+        "loss": 11.12651,
+        "ppl": 67948.923
+      }
+    }
+  },
+  "elapsed_sec": 80.8
+}

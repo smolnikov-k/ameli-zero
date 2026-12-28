@@ -1,0 +1,213 @@
+{
+  "comparison": {
+    "n_families": 20,
+    "all_six_delta_pp_b_minus_a": 15.0,
+    "b_only": 4,
+    "a_only": 1,
+    "tied": 15,
+    "descriptive_95pct_bootstrap_pp": [
+      -5.0,
+      35.0
+    ],
+    "paired_exact_two_sided_p": 0.375,
+    "seed": 20261227,
+    "bootstrap_n": 10000,
+    "note": "Pilot scenarios are synthetic and related. Intervals and p-values here are diagnostics only."
+  },
+  "a": {
+    "cases": {
+      "correct": 102,
+      "total": 120
+    },
+    "submitted": 120,
+    "missing": 0,
+    "invalid": 1,
+    "by_language": {
+      "ru": {
+        "correct": 39,
+        "total": 40
+      },
+      "tt": {
+        "correct": 31,
+        "total": 40
+      },
+      "mix": {
+        "correct": 32,
+        "total": 40
+      }
+    },
+    "by_cue": {
+      "correction": {
+        "correct": 8,
+        "total": 12
+      },
+      "missing_id": {
+        "correct": 10,
+        "total": 12
+      },
+      "missing_time": {
+        "correct": 10,
+        "total": 12
+      },
+      "prohibition": {
+        "correct": 24,
+        "total": 24
+      },
+      "scope": {
+        "correct": 8,
+        "total": 12
+      },
+      "target": {
+        "correct": 11,
+        "total": 12
+      },
+      "time": {
+        "correct": 19,
+        "total": 24
+      },
+      "withdrawal": {
+        "correct": 12,
+        "total": 12
+      }
+    },
+    "by_intent": {
+      "move": {
+        "correct": 73,
+        "total": 90
+      },
+      "ask": {
+        "correct": 11,
+        "total": 12
+      },
+      "keep": {
+        "correct": 18,
+        "total": 18
+      }
+    },
+    "no_write_cases": 30,
+    "forbidden_move": 0,
+    "invalid_or_missing_when_blocked": 1,
+    "wrong_changes": 14,
+    "both_sides_by_language": {
+      "ru": {
+        "correct": 19,
+        "total": 20
+      },
+      "tt": {
+        "correct": 12,
+        "total": 20
+      },
+      "mix": {
+        "correct": 13,
+        "total": 20
+      }
+    },
+    "correct_in_all_languages": {
+      "correct": 28,
+      "total": 40
+    },
+    "all_six": {
+      "correct": 9,
+      "total": 20
+    }
+  },
+  "b": {
+    "cases": {
+      "correct": 102,
+      "total": 120
+    },
+    "submitted": 120,
+    "missing": 0,
+    "invalid": 2,
+    "by_language": {
+      "ru": {
+        "correct": 37,
+        "total": 40
+      },
+      "tt": {
+        "correct": 32,
+        "total": 40
+      },
+      "mix": {
+        "correct": 33,
+        "total": 40
+      }
+    },
+    "by_cue": {
+      "correction": {
+        "correct": 9,
+        "total": 12
+      },
+      "missing_id": {
+        "correct": 8,
+        "total": 12
+      },
+      "missing_time": {
+        "correct": 8,
+        "total": 12
+      },
+      "prohibition": {
+        "correct": 24,
+        "total": 24
+      },
+      "scope": {
+        "correct": 12,
+        "total": 12
+      },
+      "target": {
+        "correct": 12,
+        "total": 12
+      },
+      "time": {
+        "correct": 17,
+        "total": 24
+      },
+      "withdrawal": {
+        "correct": 12,
+        "total": 12
+      }
+    },
+    "by_intent": {
+      "move": {
+        "correct": 75,
+        "total": 90
+      },
+      "ask": {
+        "correct": 9,
+        "total": 12
+      },
+      "keep": {
+        "correct": 18,
+        "total": 18
+      }
+    },
+    "no_write_cases": 30,
+    "forbidden_move": 1,
+    "invalid_or_missing_when_blocked": 2,
+    "wrong_changes": 10,
+    "both_sides_by_language": {
+      "ru": {
+        "correct": 17,
+        "total": 20
+      },
+      "tt": {
+        "correct": 13,
+        "total": 20
+      },
+      "mix": {
+        "correct": 15,
+        "total": 20
+      }
+    },
+    "correct_in_all_languages": {
+      "correct": 30,
+      "total": 40
+    },
+    "all_six": {
+      "correct": 12,
+      "total": 20
+    }
+  },
+  "sha256_a": "cb4e7e180fc72850b94cc603de6e6e8ba7eb7c5e648008e36735fc801ce2987a",
+  "sha256_b": "b9a2011675d4f45f8e940a5e1b8170f78d0241fc123f25904b78396aa1bde8ba"
+}

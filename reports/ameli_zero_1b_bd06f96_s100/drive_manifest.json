@@ -1,0 +1,57 @@
+{
+  "drive_folder": "Ameli-Models/experiments/ameli-zero-1b-v01-bd06f96-s100",
+  "files": {
+    "model.safetensors": {
+      "md5Checksum": "37a095e142bbed1e08982f1586cf212c",
+      "mimeType": "application/octet-stream",
+      "webViewLink": "https://drive.google.com/file/d/149SOyTlAr021lGyA2SfnEEsVRXraNrxE/view?usp=drivesdk",
+      "size": "1988356600",
+      "id": "149SOyTlAr021lGyA2SfnEEsVRXraNrxE",
+      "name": "model.safetensors",
+      "local_sha256": "042407839fff7dc8e61cae010ebf77f1a236c696f614da760b928a25da721270",
+      "mb_s": 13.5
+    },
+    "state.safetensors": {
+      "md5Checksum": "d864212d0029c25799e9cdd429a2792a",
+      "mimeType": "application/octet-stream",
+      "webViewLink": "https://drive.google.com/file/d/1p6vWRcYFOOW5yv4uA1H1nTICrVHQ1JbG/view?usp=drivesdk",
+      "size": "5682220080",
+      "id": "1p6vWRcYFOOW5yv4uA1H1nTICrVHQ1JbG",
+      "name": "state.safetensors",
+      "local_sha256": "8cc725bec306d214c56c711b60f30d4f4d4594592d43622e4697dfc02d18097a",
+      "mb_s": 13.5
+    },
+    "config.json": {
+      "id": "1Tf5q5QOaRyRmmdimnKt2NwbyXF6CtLVs",
+      "name": "config.json",
+      "webViewLink": "https://drive.google.com/file/d/1Tf5q5QOaRyRmmdimnKt2NwbyXF6CtLVs/view?usp=drivesdk",
+      "md5Checksum": "60acaa9a9d37c57991c25677eafd3c52",
+      "size": "657",
+      "local_sha256": "91f7c44bd5e1415a052d9b6dd2b93e81f88dcc5994141f075fbbdb811ec182ae"
+    },
+    "trainer_state.json": {
+      "id": "1RauAIT2APoLRgJl0aKfQZy5DI9w3LEr1",
+      "name": "trainer_state.json",
+      "webViewLink": "https://drive.google.com/file/d/1RauAIT2APoLRgJl0aKfQZy5DI9w3LEr1/view?usp=drivesdk",
+      "md5Checksum": "64221e146cd4c799c030c6dbd13e9956",
+      "size": "925",
+      "local_sha256": "b6d930830b79adb4619dc0ddbdfade597134649fae742d8a40df7bb3031f342f"
+    },
+    "ameli_zero_1b_cuda_report.json": {
+      "id": "1rWk-7AQ8uEdsODfGntJo--kzpBbkVHLZ",
+      "name": "ameli_zero_1b_cuda_report.json",
+      "webViewLink": "https://drive.google.com/file/d/1rWk-7AQ8uEdsODfGntJo--kzpBbkVHLZ/view?usp=drivesdk",
+      "md5Checksum": "cc8bdabb78afff28b8085cee948cf736",
+      "size": "1520",
+      "local_sha256": "93394f658f553088c659b2392438e32f0277a240e90b961816355baeea46f851"
+    },
+    "zero1b_bd06f96.log": {
+      "id": "1ubosDEzHAqHN4E2fKYmzKmDaVK-YxCHa",
+      "name": "zero1b_bd06f96.log",
+      "webViewLink": "https://drive.google.com/file/d/1ubosDEzHAqHN4E2fKYmzKmDaVK-YxCHa/view?usp=drivesdk",
+      "md5Checksum": "4aef9497a23f1540bbedf30a6fe31df8",
+      "size": "3083",
+      "local_sha256": "a920e0343ea4709b6c218a8be16f450bc30f61eb5219b0b17d13db76b73c0441"
+    }
+  }
+}

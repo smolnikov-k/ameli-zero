@@ -1,0 +1,33 @@
+{
+  "project": "Ameli-Zero-1B-v0.1",
+  "backend": "pytorch_cuda_resident",
+  "grad_accum_recipe": "scaled_backward_once_v2",
+  "source_sha256": "d7ea1aca6f55bb405876735e0e4b5e883c45f81add2f2ce5e05af2038fbf5f06",
+  "step": 100,
+  "tokens_seen": 26214400,
+  "config": {
+    "vocab_size": 49152,
+    "hidden_size": 1536,
+    "num_hidden_layers": 32,
+    "num_attention_heads": 12,
+    "num_key_value_heads": 4,
+    "head_dim": 128,
+    "intermediate_size": 4864,
+    "rms_norm_eps": 1e-06,
+    "rope_theta": 1000000.0,
+    "max_position_embeddings": 4096,
+    "tie_word_embeddings": true
+  },
+  "data_cursors": {},
+  "stream_state": {
+    "chunk_id": 0,
+    "seq_offset": 6400,
+    "chunk_sha256": "84e6bcbeb397c1975da2e224e4ebf7ca0dec11fde1c82e56aad37a941abfc72a",
+    "chunk_start_cursors": {},
+    "seed": 20261227,
+    "phase": "pretrain",
+    "seq_len": 4096,
+    "chunk_tokens": 50000000
+  },
+  "state_bytes": 5682220080
+}

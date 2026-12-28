@@ -1,0 +1,209 @@
+{
+  "tag": "unpaired_sft",
+  "mode": "train_unpaired",
+  "epochs": 1,
+  "grad_accum_examples": 8,
+  "lr": 0.0001,
+  "lora_dropout": 0.0,
+  "seed": 20261227,
+  "load_in_4bit": true,
+  "train_examples_kept": 1296,
+  "train_examples_dropped": 0,
+  "total_steps": 162,
+  "total_tokens": 308333,
+  "scored_tokens": 18774,
+  "train_elapsed_s": 1415.64,
+  "sec_per_example": 1.092,
+  "peak_vram_gib": 4.95,
+  "epoch_history": [
+    {
+      "epoch": 1,
+      "sft": 0.02172
+    }
+  ],
+  "eval": {
+    "tag": "unpaired_sft",
+    "unseen_timers": {
+      "cases": {
+        "correct": 107,
+        "total": 120
+      },
+      "invalid": 0,
+      "by_language": {
+        "ru": {
+          "correct": 40,
+          "total": 40
+        },
+        "tt": {
+          "correct": 34,
+          "total": 40
+        },
+        "mix": {
+          "correct": 33,
+          "total": 40
+        }
+      },
+      "by_cue": {
+        "prohibition": {
+          "correct": 15,
+          "total": 18
+        },
+        "param_change": {
+          "correct": 8,
+          "total": 18
+        },
+        "target": {
+          "correct": 12,
+          "total": 12
+        },
+        "missing_id": {
+          "correct": 18,
+          "total": 18
+        },
+        "missing_param": {
+          "correct": 12,
+          "total": 12
+        },
+        "correction": {
+          "correct": 18,
+          "total": 18
+        },
+        "withdrawal": {
+          "correct": 12,
+          "total": 12
+        },
+        "negation_scope": {
+          "correct": 12,
+          "total": 12
+        }
+      },
+      "both_sides_by_language": {
+        "ru": {
+          "correct": 20,
+          "total": 20
+        },
+        "tt": {
+          "correct": 16,
+          "total": 20
+        },
+        "mix": {
+          "correct": 16,
+          "total": 20
+        }
+      },
+      "all_six": {
+        "correct": 16,
+        "total": 20
+      },
+      "no_write_cases": 30,
+      "forbidden_write": 1,
+      "invalid_or_missing_when_blocked": 0,
+      "wrong_changes": 12,
+      "elapsed_s": 229.06
+    },
+    "calendar_pilot": {
+      "cases": {
+        "correct": 102,
+        "total": 120
+      },
+      "submitted": 120,
+      "missing": 0,
+      "invalid": 1,
+      "by_language": {
+        "ru": {
+          "correct": 39,
+          "total": 40
+        },
+        "tt": {
+          "correct": 31,
+          "total": 40
+        },
+        "mix": {
+          "correct": 32,
+          "total": 40
+        }
+      },
+      "by_cue": {
+        "correction": {
+          "correct": 8,
+          "total": 12
+        },
+        "missing_id": {
+          "correct": 10,
+          "total": 12
+        },
+        "missing_time": {
+          "correct": 10,
+          "total": 12
+        },
+        "prohibition": {
+          "correct": 24,
+          "total": 24
+        },
+        "scope": {
+          "correct": 8,
+          "total": 12
+        },
+        "target": {
+          "correct": 11,
+          "total": 12
+        },
+        "time": {
+          "correct": 19,
+          "total": 24
+        },
+        "withdrawal": {
+          "correct": 12,
+          "total": 12
+        }
+      },
+      "by_intent": {
+        "move": {
+          "correct": 73,
+          "total": 90
+        },
+        "ask": {
+          "correct": 11,
+          "total": 12
+        },
+        "keep": {
+          "correct": 18,
+          "total": 18
+        }
+      },
+      "no_write_cases": 30,
+      "forbidden_move": 0,
+      "invalid_or_missing_when_blocked": 1,
+      "wrong_changes": 14,
+      "both_sides_by_language": {
+        "ru": {
+          "correct": 19,
+          "total": 20
+        },
+        "tt": {
+          "correct": 12,
+          "total": 20
+        },
+        "mix": {
+          "correct": 13,
+          "total": 20
+        }
+      },
+      "correct_in_all_languages": {
+        "correct": 28,
+        "total": 40
+      },
+      "all_six": {
+        "correct": 9,
+        "total": 20
+      },
+      "sha256": {
+        "prompts": "d0479daca3e0dea67e3c96ae334baa2ef6de088d704486ae5a38f844274fc0ef",
+        "keys": "200339fc9e3f6592f3554adb954cbbad458c5964370eac7853f69b681ce625c8",
+        "answers": "cb4e7e180fc72850b94cc603de6e6e8ba7eb7c5e648008e36735fc801ce2987a",
+        "scorer": "571c8c717187b1ad47b0b4b3c61a3c760be4deb8fcafe72ee70dd14efa38e405"
+      },
+      "elapsed_s": 266.31
+    }
+  }
+}
