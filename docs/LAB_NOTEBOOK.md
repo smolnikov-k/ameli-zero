@@ -209,3 +209,25 @@ Before burning the `829.12 CU` Colab budget, `%94` (`cc:35`, Astra 6.3, `HO-1012
 | `paired_w025` (`w=0.25`) | `110/120` / `16/20` / **`0/30`** | `102/120` | `17 / 13 / 15` | `12/20` | **`12/12`** | `1/30` | `2` |
 
 - **Causal takeaway:** (1) At matched `1,296` positive examples and `162` steps, single-side `unpaired_sft` fails to improve zero-shot Calendar `negation_scope` over `base_v101` (`8/12 -> 8/12`), whereas ALL THREE paired arms jump `negation_scope` to **`12/12` (100%)** and `all_six` by `+15..+20 pp` (`9/20 -> 12-13/20`). (2) Ranking weight shows a clean inverted-U peaking at **`w=0.1` (`paired_w01`)**: best Calendar accuracy (`110/120`, Tatar `both_sides 17/20 vs 12/20` unpaired, `0` invalid) and `0/30` `timers` forbidden writes, while `w=0.25` increases `min_gap` (`1.94 vs 1.49`) but starts over-regularizing (`102/120`, `2` invalid). Independent native Tatar audit, a sealed `>=200`-family test set, and `Agent80`/`TUMLU`/`Vision` retention checks remain next.
+
+---
+
+## Entry #008 - 2026-12-28 15:18 MSK - `Ameli-Zero-1B` (`bd06f96`) Post-Warmup `step=554` (`145.2M` tokens), Live HF Load Verification & Resume to `step=1000`
+
+### 1. Continuous 8.5h Exact-Stream Run (`step=100 -> 554`, `145,227,776` tokens, Colab `L4`)
+- Verified live production exact-stream resume on `train_ameli_zero_1b_dense_cuda.py` (`bd06f96`): bit-exact `EVAL step=100` match (`ru 7.1609 / tt 7.5641 / en 6.7133 / code 6.8271 / math 6.3383`) and exact SHA-256 chunk reproduction across `chunk=0..5`.
+- Sustained **`3,952 - 3,977 tok/s`** (`dt=66.0 - 66.3s`, `peak=17.35 GiB / 22.0 GiB`, `0` OOM, `0` crashes, `~14.6 CU`) across `454` steps, completing the full `500`-step WSD warmup (`lr_m -> 1.00e-03`) and landing cleanly at `step=554` (`max_hours=8.5`, `30,668.6s`, `step=550 ce=3.3204, mtp=3.5730, gn=0.667`).
+
+### 2. Native Stock `transformers` `Qwen3ForCausalLM` Load & `step=554` Eval (`eval_ameli_zero_base.py`)
+- Loaded exported `/content/ameli_zero_1b_bd06f96/hf_ckpt` (`354/354` BF16 tensors, zero missing/unexpected keys) directly via `AutoModelForCausalLM.from_pretrained` on `NVIDIA L4` (`eval_base_s554.json`, `val_mean_loss=4.14763`, `val_mean_ppl=63.28`).
+- Full leak-free 5-domain validation curve (`step=0 -> 100 -> 200 -> 300 -> 400 -> 500 -> 554`, `64` seqs/domain):
+  - `ru`: `11.0958 -> 7.1609 -> 6.1095 -> 5.5823 -> 5.0375 -> 4.5933 ->` **`4.3478` (`ppl 77.31`)**
+  - `tt`: `11.0982 -> 7.5641 -> 6.2255 -> 5.7211 -> 5.3369 -> 5.0144 ->` **`4.7978` (`ppl 121.24`)**
+  - `en`: `11.1099 -> 6.7133 -> 5.8592 -> 5.2897 -> 4.7910 -> 4.3487 ->` **`4.1797` (`ppl 65.35`)**
+  - `code`: `11.1046 -> 6.8271 -> 5.9693 -> 5.3704 -> 4.8911 -> 4.4282 ->` **`4.2495` (`ppl 70.07`)**
+  - `math`: `11.1117 -> 6.3383 -> 5.3157 -> 4.6665 -> 4.0147 -> 3.3745 ->` **`3.1633` (`ppl 23.65`)**
+- Early greedy continuations (`10` probes at `0.15` tok/param) already show accurate Tatar Cyrillic morphology (`"ул Идел елгасы"` -> `" буенда, мәчетләрдә..."`) and Python control flow (`while ... if nums[i] == target:`), alongside expected early-pretrain repetition loops.
+
+### 3. Google Drive Archive & Continuation (`step=554 -> 1000`, `262.14M` tokens)
+- All 7 `step=554` files verified on Google Drive `Ameli-Models/experiments/ameli-zero-1b-v01-bd06f96-s554` (folder `1EZQ_zBTRkNvvJxQaQqCpfBQ7b9M-PTvY`): `model.safetensors` (`1dL9DdC0fyVf--5uOxqtfGVN5D1vPtQew`, `1.99 GB`), `state.safetensors` (`1UcKbcIdb2J84qe5wgydqY7oSzd2KgTXz`, `5.68 GB`), `eval_base_s554.json` (`13tEvXcf295WP_vtYv4aegOTtrsCcMBOj`), plus reports/logs ([reports/ameli_zero_1b_bd06f96_s554/README.md](../reports/ameli_zero_1b_bd06f96_s554/README.md)).
+- Immediately resumed exact-stream continuation `step=554 -> 1000` (`262.14M` tokens, `chunk_id=2, seq_offset=9408, chunk_sha256=6d70153cca16...`) on the same live Colab `L4`. Free Kaggle TPU `v5e-8` (`smolnikov/ameli-zero-3b-moe-s1-tpu`) remains `QUEUED`.

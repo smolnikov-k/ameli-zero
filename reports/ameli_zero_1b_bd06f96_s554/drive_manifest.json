@@ -1,0 +1,64 @@
+{
+  "drive_folder": "Ameli-Models/experiments/ameli-zero-1b-v01-bd06f96-s554",
+  "folder_id": "1EZQ_zBTRkNvvJxQaQqCpfBQ7b9M-PTvY",
+  "files": {
+    "ameli_zero_1b_cuda_report.json": {
+      "md5Checksum": "cd4ebb5f61ea3d0b5382144b81ba7902",
+      "mimeType": "application/json",
+      "webViewLink": "https://drive.google.com/file/d/1EKKIL_J6FqLxGNTu3ikW14mt8bODqaiP/view?usp=drivesdk",
+      "size": "2254",
+      "id": "1EKKIL_J6FqLxGNTu3ikW14mt8bODqaiP",
+      "name": "ameli_zero_1b_cuda_report.json"
+    },
+    "config.json": {
+      "md5Checksum": "60acaa9a9d37c57991c25677eafd3c52",
+      "mimeType": "application/json",
+      "webViewLink": "https://drive.google.com/file/d/1IUuJKcaJJfikZkKipKAglSYmHSJJx7YJ/view?usp=drivesdk",
+      "size": "657",
+      "id": "1IUuJKcaJJfikZkKipKAglSYmHSJJx7YJ",
+      "name": "config.json"
+    },
+    "eval_base_s554.json": {
+      "md5Checksum": "b34fc6d53b30ea48e048a718e33dde48",
+      "mimeType": "application/json",
+      "webViewLink": "https://drive.google.com/file/d/13tEvXcf295WP_vtYv4aegOTtrsCcMBOj/view?usp=drivesdk",
+      "size": "6649",
+      "id": "13tEvXcf295WP_vtYv4aegOTtrsCcMBOj",
+      "name": "eval_base_s554.json"
+    },
+    "model.safetensors": {
+      "md5Checksum": "c17ea249d326c263ac331b95034bb067",
+      "mimeType": "application/octet-stream",
+      "webViewLink": "https://drive.google.com/file/d/1dL9DdC0fyVf--5uOxqtfGVN5D1vPtQew/view?usp=drivesdk",
+      "size": "1988356600",
+      "id": "1dL9DdC0fyVf--5uOxqtfGVN5D1vPtQew",
+      "name": "model.safetensors",
+      "local_sha256": "48758fc374d9e55e84aab9c1a62ea4c98da867305e250ed15950a7f1a07be81f"
+    },
+    "state.safetensors": {
+      "md5Checksum": "c09e989d814305eb6e6ce7d2d4c07413",
+      "mimeType": "application/octet-stream",
+      "webViewLink": "https://drive.google.com/file/d/1UcKbcIdb2J84qe5wgydqY7oSzd2KgTXz/view?usp=drivesdk",
+      "size": "5682220080",
+      "id": "1UcKbcIdb2J84qe5wgydqY7oSzd2KgTXz",
+      "name": "state.safetensors",
+      "local_sha256": "29f1c6b5031b4b5db2be5e4b483f69e3d20bd66d5ff4c5c473c886c4e7cf2dc5"
+    },
+    "trainer_state.json": {
+      "md5Checksum": "8c9dea94496cf6f82a9456d235744d3d",
+      "mimeType": "application/json",
+      "webViewLink": "https://drive.google.com/file/d/1YSW6eltMTKd6M-5DPBtE_nWQPZC61gFp/view?usp=drivesdk",
+      "size": "3116",
+      "id": "1YSW6eltMTKd6M-5DPBtE_nWQPZC61gFp",
+      "name": "trainer_state.json"
+    },
+    "zero1b_bd06f96_s100_554.log": {
+      "md5Checksum": "71c7a9d5a6412f77df1c450ad8ac4467",
+      "mimeType": "text/plain",
+      "webViewLink": "https://drive.google.com/file/d/1Ro8klcRGhMSPQ6djvMfY90fwFU25TwQX/view?usp=drivesdk",
+      "size": "7973",
+      "id": "1Ro8klcRGhMSPQ6djvMfY90fwFU25TwQX",
+      "name": "zero1b_bd06f96_s100_554.log"
+    }
+  }
+}

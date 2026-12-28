@@ -1,0 +1,106 @@
+{
+  "project": "Ameli-Zero",
+  "eval_type": "base_checkpoint_eval",
+  "step": 554,
+  "tokens_seen": 145227776,
+  "checkpoint_dir": "/content/ameli_zero_1b_bd06f96/hf_ckpt",
+  "model_sha256": "48758fc374d9e55e84aab9c1a62ea4c98da867305e250ed15950a7f1a07be81f",
+  "device": "NVIDIA L4",
+  "val_mean_loss": 4.14763,
+  "val_mean_ppl": 63.284,
+  "val_domains": {
+    "ru": {
+      "loss": 4.3478,
+      "ppl": 77.308
+    },
+    "tt": {
+      "loss": 4.79777,
+      "ppl": 121.24
+    },
+    "en": {
+      "loss": 4.17973,
+      "ppl": 65.348
+    },
+    "code": {
+      "loss": 4.24952,
+      "ppl": 70.071
+    },
+    "math": {
+      "loss": 3.16331,
+      "ppl": 23.649
+    }
+  },
+  "probes": [
+    {
+      "id": "ru_science",
+      "domain": "ru",
+      "prompt": "Фотосинтез в зеленых растениях происходит в хлоропластах и заключается в том, что",
+      "completion": " в ней содержится 100 человек, в которых в них в них находятся 100 человек. В этом случае, если человек не может быть в течение 100 дней, то он будет в течение 10 дней.\nВ 1990 году в России в России в России в 1991 году в России в 1991 году в России в 1991 году в России в 1991 году",
+      "gen_tokens": 96
+    },
+    {
+      "id": "ru_history",
+      "domain": "ru",
+      "prompt": "Столицей Республики Татарстан является город Казань, расположенный на",
+      "completion": " 1990-х гг. в 1990-х гг. в 1990-х гг. в 1990-х гг. в 1990-х гг. в 1990-х гг. в 1990-х гг. в 1990-х гг. в 1990-х гг. в 1990-х гг. в 1990-х",
+      "gen_tokens": 96
+    },
+    {
+      "id": "tt_kazan",
+      "domain": "tt",
+      "prompt": "Казан - Татарстан Республикасының башкаласы, ул Идел елгасы",
+      "completion": " буенда, мәчетләрдә, мәчетләрдә, мәчетләрдә, мәчетләрдә, мәчетләрдә, мәчетләрдә, мәчетләрдә, мәчетләрдә, мәчетләрдә, мәчетләрдә, мәчетләрдә, мәчетләрдә, мәчетләрдә, мәчетләрдә, мәчетләрдә, мәчетләрдә, мәчетләрдә, мәчетләрдә, мәчетләрдә, мәчетләрдә, мәчетләрдә, мәчетләрдә, мәчетләрдә, мәчетләрдә, мәчетләрдә, мәчетләрдә, мәчетләрдә, мәчетләрдә, мәчетләрдә, мәчетләрдә, мәчетләрдә, мәчет",
+      "gen_tokens": 96
+    },
+    {
+      "id": "tt_edu",
+      "domain": "tt",
+      "prompt": "Китап уку кешенең фикерләү сәләтен үстерә, чөнки",
+      "completion": " ул бер генә дә бер генә дә, бер дә дә, бер дә дә, бер дә, бер дә, бер дә, бер дә, бер дә, бер дә, бер дә, бер дә, бер дә, бер дә, бер дә, бер дә, бер дә, бер дә, бер дә, бер дә, бер дә, бер дә, бер дә, бер дә, бер дә, бер дә, бер дә, бер дә, бер дә, бер дә, бер дә",
+      "gen_tokens": 96
+    },
+    {
+      "id": "en_science",
+      "domain": "en",
+      "prompt": "Water boils at 100 degrees Celsius at sea level because atmospheric pressure",
+      "completion": " is not at all. The temperature of the air is at 100°C at 100°C at 100°C at 100°C at 100°C at 100°C at 100°C at 100°C at 100°C at 100°C at 100°C at 100°C at",
+      "gen_tokens": 96
+    },
+    {
+      "id": "en_cs",
+      "domain": "en",
+      "prompt": "A hash table achieves average O(1) lookup time by mapping keys to",
+      "completion": " the corresponding values in the corresponding values in the corresponding values in the corresponding values in the corresponding values in the corresponding values in the corresponding values in the corresponding values in the corresponding values in the corresponding values in the corresponding values in the corresponding values in the corresponding values in the corresponding values in the corresponding values in the corresponding values in the corresponding values in the corresponding values in the corresponding values in the corresponding values in the corresponding values in the corresponding values in the corresponding values in the corresponding values in",
+      "gen_tokens": 96
+    },
+    {
+      "id": "code_fib",
+      "domain": "code",
+      "prompt": "def fibonacci(n: int) -> list[int]:\n    \"\"\"Return the first n Fibonacci numbers.\"\"\"\n",
+      "completion": "    return list(map(map, n) + list(map, n) + list(map, n) + list(map, n) + list(map, n) + list(map, n) + list(map, n) + list(map, n) + list(map, n) + list(map, n) + list(map, n) + list(map, n) + list(map, n) + list",
+      "gen_tokens": 96
+    },
+    {
+      "id": "code_bsearch",
+      "domain": "code",
+      "prompt": "def binary_search(nums: list[int], target: int) -> int:\n    lo, hi = 0, len(nums) - 1\n",
+      "completion": "    while k >= 0:\n        if nums[i] == target:\n            continue\n        if nums[i] == target:\n            continue\n        if nums[i] == target:\n            continue\n        if nums[i] == target:\n            break\n        if nums[i] == target:\n            break\n        if nums[i] == target:\n            break\n        if nums[i] == target:\n            break\n        if nums[i] != target:\n            break\n       ",
+      "gen_tokens": 96
+    },
+    {
+      "id": "math_arith",
+      "domain": "math",
+      "prompt": "Question: If a train travels 120 km in 2 hours and then 180 km in 3 hours, what is its average speed?\nAnswer:",
+      "completion": " If a train is 120 km long and a train is 120 km long and a train is 120 km long and a train is 120 km long and a train is 120 km long and a train is 120 km long and a train is 120 km long and a train is 120 km long and a train is 120 km long and a train is 1",
+      "gen_tokens": 96
+    },
+    {
+      "id": "math_quad",
+      "domain": "math",
+      "prompt": "Solve for x: 2x + 7 = 19. Step by step:\n1.",
+      "completion": " 2x + 7 = 19. Step by step:\n2. 3x + 7 = 19. Step by step:\n3. 4x + 7 = 19. Step by step:\n4. 5x + 7 = 19. Step by step:\n5. 6x + 7 = 19. Step by step:\n6. 7x + 7 = 19.",
+      "gen_tokens": 96
+    }
+  ],
+  "elapsed_sec": 151.8
+}
