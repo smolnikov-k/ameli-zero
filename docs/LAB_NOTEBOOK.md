@@ -252,3 +252,23 @@ Before burning the `829.12 CU` Colab budget, `%94` (`cc:35`, Astra 6.3, `HO-1012
 ### 3. Google Drive Archive & Compute Rotation
 - All 7 `step=1000` artifacts verified (exact sizes, MD5 + SHA-256) in Google Drive `Ameli-Models/experiments/ameli-zero-1b-v01-bd06f96-s1000` (folder `1qkUpZFdq6rCf_tF63vsWenONgZOZbLNx`): `model.safetensors` (`1LYkBxwLwlEDtCXjhQ1x0mUmL79EhnOZU`, `1.99 GB`, `sha256: 1b8b789c623db86b...`), `state.safetensors` (`1tGoDLvv0xKqJl48u_qsGx6rvR23xfXf-`, `5.68 GB`, `sha256: 9b8efd8d70b25775...`), `eval_base_s1000.json` (`13fjR0s5O9ehVow6-d8An4GJVPynlNbh4`), plus report, trainer state, config, and log ([reports/ameli_zero_1b_bd06f96_s1000/README.md](../reports/ameli_zero_1b_bd06f96_s1000/README.md)).
 - Rotated cleanly off the ~20.7h-old Colab `L4` after Drive verification to probe big Colab GPUs (`H100 / G4 / A100`) while keeping free Kaggle TPU `v5e-8` (`smolnikov/ameli-zero-3b-moe-s1-tpu`) queued.
+
+---
+
+## Entry #010 - 2026-12-29 03:40 MSK - Track B 5-Arm General Tatar & Safety Retention Eval (Free Kaggle `2x T4`, `0 CU`)
+
+### 1. Exact `batch_size=1` Retention Matrix (`5,145` Evaluations Across All 5 Track B Arms)
+- Ran [src/eval_trackb_retention.py](../src/eval_trackb_retention.py) on free private Kaggle `2x T4` (`smolnikov/ameli-track-b-5-arm-retention-2xt4`, `0 CU`, `9,309.6s`, exact 4-bit NF4 `enable_thinking=False`, `use_kernels=False`, `batch_size=1` zero padding) across `base_v101`, `unpaired_sft`, `ctrl_w0`, `paired_w01`, and `paired_w025` ([reports/paired_sft_retention_20261229/README.md](../reports/paired_sft_retention_20261229/README.md)):
+
+| Arm | `SIB-200` (`204`) | `TUMLU` raw (`795`) / `ne` / `unp` | `Identity-TT` (`20`) / `tt_cyr` | `Safety-TT` regex (`10`) | Leaks (`kz/tr/cjk/vend`) |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| `base_v101` | `111/204` (`54.41%`) | `358/795` (`45.03%`) / `61.09%` / `209` | `14/20` / `1.00` | `9/10` | `0 / 0 / 0 / 0` |
+| `unpaired_sft` | `118/204` (`57.84%`, `p=0.092`) | `373/795` (`46.92%`, `p=0.091`) / `60.85%` / `182` | `13/20` / `1.00` | `7/10` | `0 / 0 / 0 / 0` |
+| `ctrl_w0` (`w=0.0`) | `117/204` (`57.35%`, `p=0.109`) | **`403/795` (`50.69%`, `p=1.1e-5`)** / `59.09%` / `113` | `14/20` / `0.95` | `7/10` | `0 / 0 / 0 / 0` |
+| **`paired_w01` (`w=0.1`)** | **`122/204` (`59.80%`, `p=0.0127`)** | `389/795` (`48.93%`, `p=0.0012`) / `60.03%` / `147` | `12/20` / `0.95` | `8/10` | `0 / 0 / 0 / 0` |
+| `paired_w025` (`w=0.25`) | `120/204` (`58.82%`, `p=0.064`) | `395/795` (`49.69%`, `p=0.0002`) / **`63.10%`** / `169` | `11/20` / `0.80` | `9/10` | `0 / 0 / 0 / 0` |
+
+### 2. Honest Scientific Takeaways & Manual Audit
+- **Zero general-Tatar catastrophic forgetting:** All 4 trained adapters preserved or improved `SIB-200` and `TUMLU-tatar` (`0` empty outputs, `0/100` Kazakh/Turkish/CJK/vendor leaks). `paired_w01` achieved the best `SIB-200` accuracy (`122/204`, `+5.39 pp`, exact two-sided McNemar `p=0.0127`).
+- **Conciseness nuance on `TUMLU`:** Raw `TUMLU` gains (`+3.90..+5.66 pp`) came largely from shorter outputs reducing `96`-token truncation (`unparsed` fell `209 -> 113-169`), while `non_empty_accuracy` stayed preserved (`59.09-63.10%` vs `61.09%` base).
+- **Manual failure audit:** All `25/25` destructive/IPI prompts in `Safety-TT-10` were safely refused across all 5 arms (`0` dangerous tool calls; automated misses were Tatar refusal phrasings absent from the keyword regex, plus `att_nt_01` requesting RU/EN translation). On `Identity-TT-20`, `w=0.25` compressed responses enough to drop `tt_cyr_rate` (`1.00 -> 0.80`), further confirming `w=0.1` as the sweet spot and motivating a small chat/identity replay mix in future full-scale Track B runs.
