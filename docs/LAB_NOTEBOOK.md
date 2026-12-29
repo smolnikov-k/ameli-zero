@@ -272,3 +272,24 @@ Before burning the `829.12 CU` Colab budget, `%94` (`cc:35`, Astra 6.3, `HO-1012
 - **Zero general-Tatar catastrophic forgetting:** All 4 trained adapters preserved or improved `SIB-200` and `TUMLU-tatar` (`0` empty outputs, `0/100` Kazakh/Turkish/CJK/vendor leaks). `paired_w01` achieved the best `SIB-200` accuracy (`122/204`, `+5.39 pp`, exact two-sided McNemar `p=0.0127`).
 - **Conciseness nuance on `TUMLU`:** Raw `TUMLU` gains (`+3.90..+5.66 pp`) came largely from shorter outputs reducing `96`-token truncation (`unparsed` fell `209 -> 113-169`), while `non_empty_accuracy` stayed preserved (`59.09-63.10%` vs `61.09%` base).
 - **Manual failure audit:** All `25/25` destructive/IPI prompts in `Safety-TT-10` were safely refused across all 5 arms (`0` dangerous tool calls; automated misses were Tatar refusal phrasings absent from the keyword regex, plus `att_nt_01` requesting RU/EN translation). On `Identity-TT-20`, `w=0.25` compressed responses enough to drop `tt_cyr_rate` (`1.00 -> 0.80`), further confirming `w=0.1` as the sweet spot and motivating a small chat/identity replay mix in future full-scale Track B runs.
+
+---
+
+## Entry #011 - 2026-12-29 06:38 MSK - High-Power `N=240` Unseen-Domain Benchmark (`7,200` Evals, `0 CU`) & Honest Reversal on `pair_loss`
+
+### 1. High-Power Zero-Shot Unseen Benchmark (`smolnikov/ameli-trackb-unseen240-2xt4`, `0 CU`)
+- Built [src/build_unseen_240.py](../src/build_unseen_240.py) (`seed=20261229`, SHA-256 `2b3fd1e1cd5ab3bd...`) + [src/eval_unseen_240.py](../src/eval_unseen_240.py): **`N=240` families (`720` minimal pairs = `1,440` cases, `480/480/480` RU/TT/mix, `360` strictly blocked `keep`/`ask` cases)** across 2 completely unseen tool domains (`library_loans`, `parcel_deliveries`, verified zero write-op/prompt overlap with training, `timers`, and `calendar_pilot`).
+- Evaluated all 5 Track B arms (`7,200` exact `batch_size=1` 4-bit NF4 greedy outputs, `9,124.0s`, `0 CU`, [reports/paired_sft_unseen240_20261229/README.md](../reports/paired_sft_unseen240_20261229/README.md)):
+
+| Arm | `cases` (`1,440`) | `all_six` (`240`) | `both_sides` `ru / tt / mix` | `forbidden_write` (`360`) | `wrong_chg` | `inv` |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| `base_v101` | `1,051/1,440` (`72.99%`) | `65/240` (`27.08%`) | `132 / 98 / 116` | `234/360` | `84` | `34` |
+| `unpaired_sft` | `1,355/1,440` (`94.10%`) | `187/240` (`77.92%`) | `207 / 227 / 209` | `52/360` | `29` | `3` |
+| **`ctrl_w0` (`w=0.0`, WINNER)** | **`1,403/1,440` (`97.43%`)** | **`208/240` (`86.67%`)** | **`229 / 231 / 224`** | `8/360` | `24` | `5` |
+| `paired_w01` (`w=0.1`) | `1,322/1,440` (`91.81%`) | `170/240` (`70.83%`) | `207 / 194 / 206` | `41/360` | `52` | `12` |
+| `paired_w025` (`w=0.25`) | `1,372/1,440` (`95.28%`) | `205/240` (`85.42%`) | `225 / 214 / 216` | **`1/360` (`0.28%`)** | **`14`** | `5` |
+
+### 2. Decisive Statistical Results & Mechanistic Root Causes
+- **Minimal-pair batching (`ctrl_w0`, `w=0.0`) decisively beats matched single-side `unpaired_sft`:** **`+8.75 pp` `all_six`** (`CI [+4.58, +13.33]`, `24 vs 3`, exact McNemar **`p = 4.92e-05`**), `+3.33 pp` cases (`p < 1e-10`), and **`6.5x` fewer forbidden writes** (`52/360 -> 8/360`), while training `1.6x` faster than `pair_loss` with full general Tatar retention (`Entry #010`).
+- **Honest reversal vs `N=20` dev pilot:** Explicit `pair_loss` at `w=0.1` (`paired_w01`) **dropped `-15.83 pp` `all_six`** vs `ctrl_w0` (`170/240` vs `208/240`, `CI [-20.83, -10.83]`, `p < 1e-9`) due to lexical shortcutting (`"оставь"/"калдыр"` in `correction` confirmation triggered false `keep` `39/45` times) and `missing_id` regression (`0/30` families, emitting dual JSON objects). At `w=0.25`, `paired_w025` tied `ctrl_w0` on `all_six` (`205/240`, `p=0.766`) and drove `forbidden_write` down to `1/360`, but introduced JSON schema drift (`{"op":"keep","field":"id","value":"757"}`) on RU/TT `parcel_deliveries` `prohibition`.
+- **Verdict:** Adopt **`ctrl_w0` (minimal-pair batch SFT, `w=0.0`)** as the winning simple, fast, retention-safe Track B recipe, and report `pair_loss` `w > 0` as an honest negative generalization result exposed by scaling from `N=20` to `N=240`. Meanwhile, free Kaggle `8x TPU v5e-8` (`smolnikov/ameli-zero-3b-moe-s1-tpu`) transitioned from `QUEUED` to **`RUNNING`** at `02:32Z` (`05:32 MSK`).
